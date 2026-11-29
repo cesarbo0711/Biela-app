@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-const WAKE_PATTERN = /(?:^|\s)(?:oye\s+)?biela(?:\s|,|$)/i;
+const TIEMPO_VENTANA_MS = 6000;
+const WAKE_PATTERN = /(?:^|\s)(?:oye\s+)?(?:biela|viela|bella)(?:\s|$)/i;
 
 function normalizar(texto) {
   return String(texto ?? '')
     .toLowerCase()
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+    .replace(/\s+/g, ' ')
     .trim();
 }
 
@@ -32,6 +35,7 @@ export function hablarComoBiela(texto) {
 
 export default function useCopilotoVoz({ activo = false, onComando, onError } = {}) {
   const [escuchando, setEscuchando] = useState(false);
+  const [esperandoComando, setEsperandoComando] = useState(false);
   const [ultimoComando, setUltimoComando] = useState('');
   const [error, setError] = useState('');
 
@@ -44,6 +48,8 @@ export default function useCopilotoVoz({ activo = false, onComando, onError } = 
   const onComandoRef = useRef(onComando);
   const onErrorRef = useRef(onError);
   const falloRef = useRef('');
+  const armedUntilRef = useRef(0);
+  const armaTimerRef = useRef(0);
 
   useEffect(() => {
     activoRef.current = activo;
@@ -61,6 +67,24 @@ export default function useCopilotoVoz({ activo = false, onComando, onError } = 
     hablarComoBiela(texto);
   }, []);
 
+  const desarmar = useCallback(() => {
+    window.clearTimeout(armaTimerRef.current);
+    armaTimerRef.current = 0;
+    armedUntilRef.current = 0;
+    setEsperandoComando(false);
+  }, []);
+
+  const armar = useCallback(() => {
+    window.clearTimeout(armaTimerRef.current);
+    armedUntilRef.current = Date.now() + TIEMPO_VENTANA_MS;
+    setEsperandoComando(true);
+    armaTimerRef.current = window.setTimeout(() => {
+      armedUntilRef.current = 0;
+      armaTimerRef.current = 0;
+      setEsperandoComando(false);
+    }, TIEMPO_VENTANA_MS);
+  }, []);
+
   useEffect(() => {
     if (!activo) return undefined;
 
@@ -69,7 +93,10 @@ export default function useCopilotoVoz({ activo = false, onComando, onError } = 
         setError('no-soportado');
         onErrorRef.current?.('no-soportado');
       }, 0);
-      return () => window.clearTimeout(aviso);
+      return () => {
+        window.clearTimeout(aviso);
+        desarmar();
+      };
     }
 
     let cancelado = false;
@@ -103,14 +130,30 @@ export default function useCopilotoVoz({ activo = false, onComando, onError } = 
       for (let indice = evento.resultIndex; indice < evento.results.length; indice += 1) {
         const resultado = evento.results[indice];
         if (!resultado.isFinal) continue;
-        const frase = resultado[0]?.transcript?.trim();
-        if (!frase) continue;
+        const fraseOriginal = resultado[0]?.transcript?.trim();
+        if (!fraseOriginal) continue;
 
-        setUltimoComando(frase);
-        const texto = normalizar(frase);
-        if (!WAKE_PATTERN.test(texto)) continue;
-        const comando = texto.replace(WAKE_PATTERN, '').replace(/^[,:\s]+/, '').trim();
-        onComandoRef.current?.(comando);
+        const texto = normalizar(fraseOriginal);
+        if (!texto) continue;
+
+        const coincidencia = WAKE_PATTERN.exec(texto);
+        if (coincidencia) {
+          const comando = texto.slice(coincidencia.index + coincidencia[0].length).trim();
+          setUltimoComando(comando ? fraseOriginal : 'Oye Biela');
+          if (comando) {
+            desarmar();
+            onComandoRef.current?.(comando);
+          } else {
+            armar();
+          }
+          continue;
+        }
+
+        if (armedUntilRef.current && Date.now() <= armedUntilRef.current) {
+          setUltimoComando(fraseOriginal);
+          desarmar();
+          onComandoRef.current?.(texto);
+        }
       }
     };
 
@@ -118,6 +161,7 @@ export default function useCopilotoVoz({ activo = false, onComando, onError } = 
       const codigo = evento?.error || 'error';
       if (codigo === 'not-allowed' || codigo === 'service-not-allowed') {
         falloRef.current = codigo;
+        desarmar();
         setError(codigo);
         onErrorRef.current?.(codigo);
         return;
@@ -136,6 +180,7 @@ export default function useCopilotoVoz({ activo = false, onComando, onError } = 
 
     return () => {
       cancelado = true;
+      desarmar();
       window.clearTimeout(temporizador);
       reconocimiento.onstart = null;
       reconocimiento.onresult = null;
@@ -148,7 +193,7 @@ export default function useCopilotoVoz({ activo = false, onComando, onError } = 
       }
       setEscuchando(false);
     };
-  }, [activo, Recognition]);
+  }, [activo, Recognition, armar, desarmar]);
 
-  return { hablar, escuchando, ultimoComando, error, soportado };
+  return { hablar, escuchando, esperandoComando, ultimoComando, error, soportado };
 }

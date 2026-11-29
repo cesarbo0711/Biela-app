@@ -232,6 +232,19 @@ body.light-mode .vn-frame {
   font-size: 10px;
   font-weight: 600;}
 
+.vn-error {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -14px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: center;
+  color: #e5484d;
+  font-size: 10px;
+  font-weight: 800;}
+
 @keyframes vn-in { from { opacity: 0; } }
 
 @keyframes vn-blink { 50% { opacity: 0.25; } }

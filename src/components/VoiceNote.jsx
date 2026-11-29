@@ -10,10 +10,6 @@ import './VoiceNote.css';
    Slide left while holding and it is thrown away — the bars
    collapse and the pill closes back to where it started.
 
-   ── A CONCEPT, NOT A RECORDER ───────────────────────
-   Nothing listens. The level is a stand-in shaped like speech —
-   syllables inside phrases, with pauses — so the block is about
-   the gesture and the shapes, and asks nobody for a microphone.
 
    ── THE PLAYHEAD IS A NUMBER, NOT A RENDER ──────────────
    Progress is one CSS variable on the wave, and each bar
@@ -34,13 +30,6 @@ const MIN_MS = 500;
 const MAX_MS = 30000;
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
-
-/* speech, roughly: syllables inside phrases, and gaps between */
-function standIn(t) {
-  const syll = Math.abs(Math.sin(t * 6.1) * Math.sin(t * 1.9 + 0.7));
-  const phrase = Math.sin(t * 0.9 + 0.4) > -0.55 ? 1 : 0.1;
-  return Math.min(1, 0.06 + syll * phrase * (0.5 + Math.random() * 0.5));
-}
 
 /* n bars from however many samples, each the loudest it covers */
 function resample(src, n) {
@@ -129,6 +118,8 @@ export function VoiceNote({
   const [playing, setPlaying] = useState(false);
   const [pull, setPull] = useState(0);
   const [transcript, setTranscript] = useState('');
+  const [errorMic, setErrorMic] = useState('');
+  const [errorTranscripcion, setErrorTranscripcion] = useState('');
   const pullRef = useRef(0);
 
   const ph = useRef('idle');
@@ -150,7 +141,10 @@ export function VoiceNote({
   const grabadoraRef = useRef(null);
   const chunksRef = useRef([]);
   const reconocimientoRef = useRef(null);
+  const cierreRef = useRef(null);
+  const falloReconocimientoRef = useRef(false);
   const notaRef = useRef('');
+  const finalTranscriptRef = useRef('');
   const urlRef = useRef(null);
   const motorRef = useRef({ dominantes: [], db: [], pulsos: [] });
 
@@ -166,7 +160,7 @@ export function VoiceNote({
      curve to follow, square with the pill when there is not */
   const inner = Math.max(0, r - 6 * Math.min(1, r / 12));
 
-  const detenerAudio = () => {
+  const soltarRecursos = useCallback(() => {
     clearInterval(timer.current);
     try {
       if (grabadoraRef.current?.state === 'recording') grabadoraRef.current.stop();
@@ -178,24 +172,55 @@ export function VoiceNote({
     ctxRef.current?.close?.().catch?.(() => {});
     ctxRef.current = null;
     analyserRef.current = null;
+  }, []);
+
+  const detenerAudio = useCallback(() => {
+    soltarRecursos();
     try {
       reconocimientoRef.current?.stop();
     } catch {
       reconocimientoRef.current = null;
     }
-  };
+  }, [soltarRecursos]);
+
+  const esperarCierreReconocimiento = () => new Promise((resolve) => {
+    const reconocimiento = reconocimientoRef.current;
+    if (!reconocimiento) {
+      resolve();
+      return;
+    }
+    let resuelto = false;
+    const finalizar = () => {
+      if (resuelto) return;
+      resuelto = true;
+      window.clearTimeout(tiempoEspera);
+      cierreRef.current = null;
+      resolve();
+    };
+    const tiempoEspera = window.setTimeout(finalizar, 600);
+    cierreRef.current = { reconocimiento, finalizar };
+    try {
+      reconocimiento.stop();
+    } catch {
+      finalizar();
+    }
+  });
 
   useEffect(() => () => {
     clearInterval(timer.current);
     clearTimeout(later.current);
     cancelAnimationFrame(praf.current);
+    cierreRef.current?.finalizar();
     detenerAudio();
     if (urlRef.current) URL.revokeObjectURL(urlRef.current);
-  }, []);
+  }, [detenerAudio]);
 
   const iniciarAudio = async () => {
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
-    if (!navigator.mediaDevices?.getUserMedia || !AudioCtx) return;
+    if (!navigator.mediaDevices?.getUserMedia || !AudioCtx) {
+      setErrorMic('Activa el permiso del micrófono en tu navegador');
+      return;
+    }
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       if (ph.current !== 'rec') {
@@ -208,8 +233,8 @@ export function VoiceNote({
       if (ctx.state === 'suspended') await ctx.resume();
       const fuente = ctx.createMediaStreamSource(stream);
       const analyser = ctx.createAnalyser();
-      analyser.fftSize = 1024;
-      analyser.smoothingTimeConstant = 0.72;
+      analyser.fftSize = 256;
+      analyser.smoothingTimeConstant = 0.55;
       fuente.connect(analyser);
       analyserRef.current = analyser;
 
@@ -222,35 +247,74 @@ export function VoiceNote({
         };
         grabadoraRef.current.start(250);
       }
-    } catch {
+    } catch (error) {
+      void error;
+      setErrorMic('Activa el permiso del micrófono en tu navegador');
       analyserRef.current = null;
     }
   };
 
   const iniciarTranscripcion = () => {
-    const Reconocimiento = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!Reconocimiento || modoMotor) return;
+    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (modoMotor) return;
+    if (!SpeechRec) {
+      falloReconocimientoRef.current = true;
+      setErrorTranscripcion('La transcripción de voz no está disponible en este navegador');
+      return;
+    }
     try {
-      const reconocimiento = new Reconocimiento();
+      const reconocimiento = new SpeechRec();
       reconocimiento.lang = idioma;
       reconocimiento.continuous = true;
       reconocimiento.interimResults = true;
       reconocimiento.maxAlternatives = 1;
       reconocimiento.onresult = (evento) => {
-        let texto = '';
+        let definitivo = '';
+        let parcial = '';
         for (let i = evento.resultIndex; i < evento.results.length; i += 1) {
-          texto += evento.results[i][0]?.transcript || '';
+          const resultado = evento.results[i];
+          const parte = resultado[0]?.transcript || '';
+          if (resultado.isFinal) definitivo += `${parte} `;
+          else parcial += `${parte} `;
         }
-        notaRef.current = texto.trim();
+        if (definitivo.trim()) {
+          finalTranscriptRef.current = `${finalTranscriptRef.current} ${definitivo}`.trim();
+        }
+        notaRef.current = `${finalTranscriptRef.current} ${parcial}`.trim();
         setTranscript(notaRef.current);
       };
-      reconocimiento.onerror = () => {};
+      reconocimiento.onerror = (evento) => {
+        const codigo = evento?.error;
+        if (codigo === 'not-allowed' || codigo === 'service-not-allowed' || codigo === 'audio-capture') {
+          falloReconocimientoRef.current = true;
+          setErrorTranscripcion('Activa el permiso del micrófono en tu navegador');
+        } else if (codigo === 'network') {
+          setErrorTranscripcion('No pudimos transcribir. Revisa tu conexión.');
+        }
+      };
       reconocimiento.onend = () => {
         reconocimientoRef.current = null;
+        if (cierreRef.current) {
+          cierreRef.current.finalizar();
+          return;
+        }
+        if (ph.current === 'rec' && !falloReconocimientoRef.current) {
+          window.setTimeout(() => {
+            if (ph.current !== 'rec' || reconocimientoRef.current) return;
+            try {
+              reconocimiento.start();
+              reconocimientoRef.current = reconocimiento;
+            } catch {
+              reconocimientoRef.current = null;
+            }
+          }, 120);
+        }
       };
       reconocimiento.start();
       reconocimientoRef.current = reconocimiento;
     } catch {
+      falloReconocimientoRef.current = true;
+      setErrorTranscripcion('No se pudo iniciar la transcripción de voz');
       reconocimientoRef.current = null;
     }
   };
@@ -291,12 +355,16 @@ export function VoiceNote({
 
   const construirAudioUrl = () => new Promise((resolve) => {
     const grabadora = grabadoraRef.current;
-    if (!grabadora || !chunksRef.current.length || grabadora.state === 'inactive') {
+    if (!grabadora || !chunksRef.current.length) {
       resolve(null);
       return;
     }
+    const tipo = grabadora.mimeType || 'audio/webm';
+    if (grabadora.state === 'inactive') {
+      resolve(URL.createObjectURL(new Blob(chunksRef.current, { type: tipo })));
+      return;
+    }
     grabadora.onstop = () => {
-      const tipo = grabadora.mimeType || 'audio/webm';
       resolve(URL.createObjectURL(new Blob(chunksRef.current, { type: tipo })));
     };
     try {
@@ -306,7 +374,8 @@ export function VoiceNote({
     }
   });
 
-  const entregar = async (duracion) => {
+  const entregar = async (duracion, textoFinal) => {
+    await esperarCierreReconocimiento();
     const audioUrl = await construirAudioUrl();
     if (audioUrl) {
       if (urlRef.current) URL.revokeObjectURL(urlRef.current);
@@ -314,8 +383,7 @@ export function VoiceNote({
     }
     const duracionMs = Math.round(duracion);
     detenerAudio();
-    onTranscriptReady?.({
-      texto: notaRef.current.trim(),
+    onTranscriptReady?.(textoFinal.trim(), {
       audioUrl,
       duracionMs,
       modoMotor,
@@ -377,7 +445,7 @@ export function VoiceNote({
     pullRef.current = 0;
     setPull(0);
     go('clip');
-    entregar(took);
+    entregar(took, notaRef.current);
   };
 
   const begin = () => {
@@ -386,6 +454,10 @@ export function VoiceNote({
     chunksRef.current = [];
     motorRef.current = { dominantes: [], db: [], pulsos: [] };
     notaRef.current = '';
+    finalTranscriptRef.current = '';
+    falloReconocimientoRef.current = false;
+    setErrorMic('');
+    setErrorTranscripcion('');
     setTranscript('');
     setLevels([]);
     setMs(0);
@@ -398,7 +470,8 @@ export function VoiceNote({
     clearInterval(timer.current);
     timer.current = window.setInterval(() => {
       const took = performance.now() - t0.current;
-      raw.current.push(medir() ?? standIn(took / 1000));
+      const nivel = medir();
+      raw.current.push(Number.isFinite(nivel) ? nivel : 0);
       setLevels(raw.current.slice(-64));
       setMs(took);
       if (took >= MAX_MS) end(false);
@@ -590,6 +663,8 @@ export function VoiceNote({
       </span>
       {modoMotor && <span className="vn-motor-tag">Escuchando motor</span>}
       {transcript && <span className="vn-transcript" aria-live="polite">{transcript}</span>}
+      {errorMic && <span className="vn-error" role="alert">{errorMic}</span>}
+      {!errorMic && errorTranscripcion && <span className="vn-error" role="alert">{errorTranscripcion}</span>}
     </div>
   );
 }

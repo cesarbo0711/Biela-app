@@ -245,20 +245,28 @@ export default function ChatBot({ usuario }) {
     enviarTexto(texto, null, null, true);
   };
 
-  const manejarNotaDeVoz = ({ texto, audioUrl: urlAudio, analisisMotor }) => {
+  const manejarNotaDeVoz = (textoTranscrito, metadata = {}) => {
+    const texto = String(textoTranscrito || '').trim();
+    const urlAudio = metadata.audioUrl;
+    const analisisMotor = metadata.analisisMotor;
+
     if (urlAudio) setAudioUrl(urlAudio);
+    if (!texto && !analisisMotor) return;
+    if (cargando) {
+      setInputTexto(texto);
+      return;
+    }
 
     if (analisisMotor) {
-      const detalle = `${texto || 'Analiza el sonido del motor.'} ${contextoDesdeAnalisis(analisisMotor)}`;
-      setInputTexto(detalle);
+      const detalle = `${texto || 'Analiza el sonido del motor.'} ${contextoDesdeAnalisis(analisisMotor)}`.trim();
+      setInputTexto('');
       setContextoVehiculo((prev) => `${prev} | ${contextoDesdeAnalisis(analisisMotor)}`);
       enviarTexto(detalle, null, null, modoEmergencia, analisisMotor);
       return;
     }
 
-    if (!texto) return;
-    setInputTexto((prev) => (prev.trim() ? `${prev.trim()} ${texto}`.trim() : texto));
-    inputRef.current?.focus();
+    setInputTexto('');
+    enviarTexto(texto, null, null, modoEmergencia);
   };
 
   const enviarMensaje = async (e) => {

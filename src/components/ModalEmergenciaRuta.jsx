@@ -175,7 +175,9 @@ export default function ModalEmergenciaRuta({ moto, onCerrar }) {
     onCerrar();
   };
 
-  const enviarSonidoABujia = ({ analisisMotor: resultado }) => {
+  const enviarSonidoABujia = (textoTranscrito, metadata = {}) => {
+    void textoTranscrito;
+    const resultado = metadata.analisisMotor;
     if (!resultado) {
       setAviso('No pudimos capturar el sonido del motor. Intenta grabar de nuevo.');
       return;

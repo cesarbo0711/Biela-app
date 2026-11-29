@@ -3,18 +3,14 @@ import { useNavigate, useParams } from 'react-router-dom';
 import {
   AlertTriangle,
   ArrowLeft,
+  ChevronDown,
   Gauge,
   MapPin,
   Mic,
   MicOff,
-  Music2,
   Navigation,
-  Pause,
-  Play,
   Route,
-  SkipForward,
   Timer,
-  Volume2,
   Zap,
 } from 'lucide-react';
 import { supabase } from '../supabase';
@@ -25,27 +21,6 @@ import LiquidToggle from '../components/LiquidToggle';
 import useCopilotoVoz, { hablarComoBiela } from '../hooks/useCopilotoVoz';
 
 const VELOCIDAD_MAX_REALISTA = 180;
-
-const PISTAS_DEFAULT = [
-  {
-    id: 'ambiental-1',
-    nombre: 'Ruta suave',
-    artista: 'Biela Ambient',
-    src: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3',
-  },
-  {
-    id: 'ambiental-2',
-    nombre: 'Carretera abierta',
-    artista: 'Biela Ambient',
-    src: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-2.mp3',
-  },
-  {
-    id: 'ambiental-3',
-    nombre: 'Viaje nocturno',
-    artista: 'Biela Ambient',
-    src: 'https://www.soundhelix.com/examples/mp3/SoundHelix-Song-3.mp3',
-  },
-];
 
 function normalizarComando(texto) {
   return String(texto ?? '')
@@ -132,13 +107,10 @@ export default function TelemetriaRodada() {
   const [sumarOdometro, setSumarOdometro] = useState(true);
   const [mostrarEmergencia, setMostrarEmergencia] = useState(false);
   const [copilotoActivo, setCopilotoActivo] = useState(false);
+  const [verComandosVoz, setVerComandosVoz] = useState(false);
   const [rodadaPausada, setRodadaPausada] = useState(false);
   const [pausaInicio, setPausaInicio] = useState(0);
   const [tiempoPausado, setTiempoPausado] = useState(0);
-  const [pistas, setPistas] = useState(PISTAS_DEFAULT);
-  const [indicePista, setIndicePista] = useState(0);
-  const [volumen, setVolumen] = useState(0.7);
-  const [reproduciendo, setReproduciendo] = useState(false);
 
   const datosRef = useRef({
     velActual: 0,
@@ -150,77 +122,6 @@ export default function TelemetriaRodada() {
   const demoInicioRef = useRef(null);
   const watchIdRef = useRef(null);
   const wakeLockRef = useRef(null);
-  const audioRef = useRef(null);
-  const archivoAudioRef = useRef(null);
-  const urlsLocalesRef = useRef([]);
-
-  const ajustarVolumen = useCallback((delta) => {
-    const audio = audioRef.current;
-    const actual = Number.isFinite(audio?.volume) ? audio.volume : volumen;
-    const siguiente = Math.min(1, Math.max(0.1, Number((actual + delta).toFixed(2))));
-    if (audio) audio.volume = siguiente;
-    setVolumen(siguiente);
-    hablarComoBiela(delta < 0 ? 'Bajando volumen' : 'Subiendo volumen');
-  }, [volumen]);
-
-  const pausarMusica = useCallback(() => {
-    const audio = audioRef.current;
-    if (!audio || !pistas.length) {
-      hablarComoBiela('No tienes música cargada en el reproductor de ruta.');
-      return;
-    }
-    audio.pause();
-    setReproduciendo(false);
-    hablarComoBiela('Música pausada');
-  }, [pistas.length]);
-
-  const reproducirMusica = useCallback(() => {
-    const audio = audioRef.current;
-    if (!audio || !pistas.length) {
-      hablarComoBiela('No tienes música cargada en el reproductor de ruta.');
-      return;
-    }
-    audio.play()
-      .then(() => {
-        setReproduciendo(true);
-        hablarComoBiela('Reproduciendo música');
-      })
-      .catch(() => {
-        setReproduciendo(false);
-        hablarComoBiela('No pude reproducir la música. Revisa la pista.');
-      });
-  }, [pistas.length]);
-
-  const cambiarPista = useCallback((delta, anunciar = true) => {
-    if (!pistas.length) {
-      hablarComoBiela('No tienes pistas cargadas. Puedes cargar música desde tu teléfono.');
-      return;
-    }
-    setIndicePista((actual) => (actual + delta + pistas.length) % pistas.length);
-    if (anunciar) hablarComoBiela(delta < 0 ? 'Pista anterior' : 'Siguiente pista');
-  }, [pistas.length]);
-
-  const cargarArchivos = useCallback((evento) => {
-    const archivos = Array.from(evento.target.files || []).filter((archivo) =>
-      archivo.type.startsWith('audio/') || /\.(mp3|m4a|aac|ogg|wav|webm)$/i.test(archivo.name),
-    );
-    if (!archivos.length) return;
-
-    const nuevas = archivos.map((archivo) => {
-      const url = URL.createObjectURL(archivo);
-      urlsLocalesRef.current.push(url);
-      return {
-        id: url,
-        nombre: archivo.name.replace(/\.[^.]+$/, ''),
-        artista: 'Tu teléfono',
-        src: url,
-      };
-    });
-
-    setPistas((actual) => [...actual, ...nuevas]);
-    evento.target.value = '';
-    hablarComoBiela(`${nuevas.length} ${nuevas.length === 1 ? 'pista cargada' : 'pistas cargadas'} desde tu teléfono`);
-  }, []);
 
   const pausarRodada = useCallback(() => {
     if (fase !== 'activa' || rodadaPausada) {
@@ -251,57 +152,57 @@ export default function TelemetriaRodada() {
       return;
     }
 
-    if (/(emergencia|auxilio)/.test(comando)) {
+    if (/(spotify|musica|pista|cancion|volumen|reproduccion|reproduce|reproducir)/.test(comando)) {
+      hablarComoBiela('No puedo controlar Spotify desde el navegador; usa Oye Google o Siri para pausar tu música');
+      return;
+    }
+
+    if (/(emergencia|auxilio|ayuda|accidente|me quede)/.test(comando)) {
       setMostrarEmergencia(true);
       hablarComoBiela('Abriendo auxilio en ruta');
       return;
     }
 
-    if (/(pausa|detener|para).*(rodada)|(rodada).*(pausa)/.test(comando)) {
+    if (/^pausa$|^pausar$|^deten$|^detener$|^para la rodada$/.test(comando)
+      || /(pausa|pausar|detener|deten).*rodada|rodada.*(pausa|detener)/.test(comando)) {
       pausarRodada();
       return;
     }
 
-    if (/(reanuda|reanudar|continua).*(rodada)|(rodada).*(reanuda)/.test(comando)) {
+    if (/^reanuda$|^reanudar$|^continua$|^sigue$|^arranca$/.test(comando)
+      || /(reanuda|reanudar|continua|sigue|arranca).*rodada|rodada.*(reanuda|continua)/.test(comando)) {
       reanudarRodada();
       return;
     }
 
-    if (/(baja|bajar|reduce|reducir).*(musica|volumen)|(musica|volumen).*(baja|reducir)/.test(comando)) {
-      ajustarVolumen(-0.25);
+    if (/(a cuanto voy|velocidad)/.test(comando)
+      && !/(distancia|kilometros|cuanto llevo|resumen|como voy)/.test(comando)) {
+      hablarComoBiela(`Vas a ${Math.round(Number(medicion.velocidad || 0))} kilómetros por hora`);
       return;
     }
 
-    if (/(sube|subir|aumenta|aumentar).*(musica|volumen)|(musica|volumen).*(sube|aumenta)/.test(comando)) {
-      ajustarVolumen(0.25);
+    if (/(cuanto llevo|distancia|kilometros|resumen|como voy)/.test(comando)) {
+      const pausaMs = rodadaPausada && pausaInicio ? Math.max(0, Date.now() - pausaInicio) : 0;
+      const duracion = Math.max(0, Math.floor((Date.now() - inicioTs - tiempoPausado - pausaMs) / 1000));
+      hablarComoBiela(`Llevas ${Number(medicion.distancia || 0).toFixed(1)} kilómetros, vas a ${Math.round(Number(medicion.velocidad || 0))} kilómetros por hora y llevas ${formatearTiempo(duracion)} de rodada`);
       return;
     }
 
-    if (/(cambia|siguiente|salta).*(musica|pista|cancion)|^siguiente$/.test(comando)) {
-      cambiarPista(1);
-      return;
-    }
-
-    if (/(pausa|detener|para).*(musica|reproduccion)|^pausa$/.test(comando)) {
-      pausarMusica();
-      return;
-    }
-
-    if (/(pon|reproduce|reanuda|inicia).*(musica)|^reproduce$|^pon musica$/.test(comando)) {
-      reproducirMusica();
-      return;
-    }
-
-    if (/(cuanto llevo|distancia|kilometros|cuantos kilometros)/.test(comando)) {
-      hablarComoBiela(`Llevas ${Number(medicion.distancia || 0).toFixed(1)} kilómetros a ${Math.round(Number(medicion.velocidad || 0))} kilómetros por hora`);
-      return;
-    }
-
-    hablarComoBiela('No entendí el comando. Prueba con: cuánto llevo, baja la música o auxilio');
-  }, [ajustarVolumen, cambiarPista, medicion.distancia, medicion.velocidad, pausarMusica, pausarRodada, reproducirMusica, reanudarRodada]);
+    hablarComoBiela('No entendí el comando. Prueba con: cuánto llevo, a cuánto voy, pausa o auxilio');
+  }, [
+    inicioTs,
+    medicion.distancia,
+    medicion.velocidad,
+    pausaInicio,
+    pausarRodada,
+    reanudarRodada,
+    rodadaPausada,
+    tiempoPausado,
+  ]);
 
   const {
     escuchando: copilotoEscuchando,
+    esperandoComando,
     ultimoComando,
     error: errorCopiloto,
     soportado: copilotoSoportado,
@@ -318,64 +219,9 @@ export default function TelemetriaRodada() {
       return;
     }
     setCopilotoActivo(siguiente);
+    setVerComandosVoz(siguiente);
     hablarComoBiela(siguiente ? 'Copiloto activo. Di: oye Biela' : 'Copiloto desactivado');
   };
-
-  useEffect(() => {
-    const audio = audioRef.current;
-    if (audio) audio.volume = volumen;
-  }, [volumen]);
-
-  useEffect(() => () => {
-    urlsLocalesRef.current.forEach((url) => URL.revokeObjectURL(url));
-    urlsLocalesRef.current = [];
-  }, []);
-
-  useEffect(() => {
-    const audio = audioRef.current;
-    const pista = pistas[indicePista];
-    if (!audio || !pista || audio.src === pista.src) return;
-    audio.src = pista.src;
-    audio.load();
-    if (reproduciendo) audio.play().catch(() => setReproduciendo(false));
-  }, [indicePista, pistas, reproduciendo]);
-
-  useEffect(() => {
-    if (!('mediaSession' in navigator)) return undefined;
-    const sesion = navigator.mediaSession;
-    const pista = pistas[indicePista];
-
-    if (pista && window.MediaMetadata) {
-      sesion.metadata = new window.MediaMetadata({
-        title: pista.nombre,
-        artist: pista.artista || 'Biela',
-        album: 'Música en ruta',
-      });
-    }
-    sesion.playbackState = reproduciendo ? 'playing' : 'paused';
-
-    const registrar = (accion, manejador) => {
-      try {
-        sesion.setActionHandler(accion, manejador);
-      } catch (error) {
-        void error;
-      }
-    };
-    registrar('play', () => reproducirMusica());
-    registrar('pause', () => pausarMusica());
-    registrar('previoustrack', () => cambiarPista(-1));
-    registrar('nexttrack', () => cambiarPista(1));
-
-    return () => {
-      ['play', 'pause', 'previoustrack', 'nexttrack'].forEach((accion) => {
-        try {
-          sesion.setActionHandler(accion, null);
-        } catch (error) {
-          void error;
-        }
-      });
-    };
-  }, [cambiarPista, indicePista, pausarMusica, pistas, reproduciendo, reproducirMusica]);
 
   useEffect(() => {
     let activo = true;
@@ -588,7 +434,7 @@ export default function TelemetriaRodada() {
   const nombreMoto = [moto?.marca, moto?.modelo].filter(Boolean).join(' ') || 'Tu moto';
 
   return (
-    <div className="min-h-screen bg-[var(--bg-base)] text-[var(--text-main)] pb-56">
+    <div className="min-h-screen bg-[var(--bg-base)] text-[var(--text-main)] pb-40">
       <header className="sticky top-0 z-40 border-b border-black/5 bg-[var(--bg-base)]/85 px-4 py-3 backdrop-blur-xl dark:border-white/10">
         <div className="mx-auto flex max-w-3xl items-center gap-3">
           <button
@@ -679,6 +525,37 @@ export default function TelemetriaRodada() {
               </button>
             </div>
 
+            <button
+              type="button"
+              onClick={() => setVerComandosVoz((actual) => !actual)}
+              aria-expanded={verComandosVoz}
+              className="mt-2 inline-flex min-h-10 items-center gap-1.5 rounded-full border border-black/10 px-3 py-1 text-[10px] font-bold text-[var(--text-muted)] dark:border-white/10"
+            >
+              <ChevronDown size={14} className={`transition-transform ${verComandosVoz ? 'rotate-180' : ''}`} />
+              Ver comandos de voz
+            </button>
+
+            {verComandosVoz && (
+              <div className="mt-2 rounded-2xl border border-[#84cc16]/30 bg-[#84cc16]/5 px-3 py-3">
+                <p className="text-[10px] font-extrabold uppercase tracking-widest text-lime-700 dark:text-lime-300">
+                  Comandos disponibles
+                </p>
+                <ul className="mt-2 space-y-2">
+                  {[
+                    ['Oye Biela, ¿cuánto llevo?', 'Lee distancia, velocidad y tiempo.'],
+                    ['Oye Biela, ¿a cuánto voy?', 'Lee la velocidad actual.'],
+                    ['Oye Biela, pausa rodada / reanuda rodada', 'Controla el cronómetro GPS.'],
+                    ['Oye Biela, auxilio', 'Abre asistencia de emergencia en ruta.'],
+                  ].map(([frase, descripcion]) => (
+                    <li key={frase} className="flex flex-col gap-0.5 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+                      <span className="text-[11px] font-bold text-[var(--text-main)]">{frase}</span>
+                      <span className="text-[10px] text-[var(--text-muted)]">{descripcion}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
             <section className="relative mt-5 overflow-hidden rounded-[2rem] border border-black/5 bg-[var(--bg-surface)] p-6 shadow-sm dark:border-white/10">
               <div className="pointer-events-none absolute -right-20 -top-24 h-56 w-56 rounded-full bg-[#84cc16]/15 blur-3xl" aria-hidden="true" />
               <div className="relative text-center">
@@ -723,6 +600,11 @@ export default function TelemetriaRodada() {
                     <span className={`h-2 w-2 rounded-full bg-[#84cc16] ${copilotoEscuchando ? 'animate-pulse' : 'opacity-40'}`} aria-hidden="true" />
                     {copilotoEscuchando ? 'Escuchando "Oye Biela..."' : 'Copiloto en espera'}
                   </span>
+                  {esperandoComando && (
+                    <span className="rounded-full border border-[#84cc16]/50 bg-[#84cc16]/10 px-2 py-0.5 text-[9px] font-black text-lime-700 dark:text-lime-300">
+                      Te escucho...
+                    </span>
+                  )}
                   {rodadaPausada && (
                     <span className="rounded-full border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 text-[9px] font-black text-amber-700 dark:text-amber-300">
                       Rodada pausada
@@ -741,81 +623,6 @@ export default function TelemetriaRodada() {
                 )}
               </div>
             )}
-
-            <section className="mt-3 rounded-2xl border border-black/5 bg-[var(--bg-surface)] p-3 dark:border-white/10">
-              <audio
-                ref={audioRef}
-                preload="metadata"
-                className="hidden"
-                onPlay={() => setReproduciendo(true)}
-                onPause={() => setReproduciendo(false)}
-                onEnded={() => cambiarPista(1, false)}
-              />
-              <div className="flex items-center gap-2">
-                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-black/10 text-[var(--text-muted)] dark:border-white/10">
-                  <Music2 size={16} />
-                </span>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-xs font-black">{pistas[indicePista]?.nombre || 'Reproductor de ruta'}</p>
-                  <p className="truncate text-[10px] text-[var(--text-muted)]">{pistas[indicePista]?.artista || 'Carga tu música'}</p>
-                </div>
-                <button
-                  type="button"
-                  onClick={pausarMusica}
-                  className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-black/10 dark:border-white/10"
-                  aria-label="Pausar música"
-                >
-                  <Pause size={16} />
-                </button>
-                <button
-                  type="button"
-                  onClick={reproducirMusica}
-                  className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-[#84cc16]/50 bg-[#84cc16]/10 text-lime-700 dark:text-lime-300"
-                  aria-label="Reproducir música"
-                >
-                  <Play size={16} />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => cambiarPista(1)}
-                  className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-black/10 dark:border-white/10"
-                  aria-label="Siguiente pista"
-                >
-                  <SkipForward size={16} />
-                </button>
-              </div>
-              <div className="mt-2 flex items-center gap-2">
-                <Volume2 size={14} className="shrink-0 text-[var(--text-muted)]" />
-                <input
-                  type="range"
-                  min="0.1"
-                  max="1"
-                  step="0.05"
-                  value={volumen}
-                  onChange={(evento) => {
-                    const valor = Number(evento.target.value);
-                    if (audioRef.current) audioRef.current.volume = valor;
-                    setVolumen(valor);
-                  }}
-                  className="h-10 flex-1 accent-[#84cc16]"
-                  aria-label="Volumen de la música"
-                />
-                <span className="w-9 text-right text-[10px] font-bold tabular-nums text-[var(--text-muted)]">
-                  {Math.round(volumen * 100)}%
-                </span>
-              </div>
-              <label className="mt-1 flex min-h-10 cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-black/10 px-3 text-[11px] font-bold dark:border-white/10">
-                + Cargar música de tu teléfono
-                <input
-                  ref={archivoAudioRef}
-                  type="file"
-                  accept="audio/*"
-                  multiple
-                  className="hidden"
-                  onChange={cargarArchivos}
-                />
-              </label>
-            </section>
 
             {cargandoMoto && (
               <p className="mt-5 text-center text-xs text-[var(--text-muted)]">Cargando datos de la moto...</p>

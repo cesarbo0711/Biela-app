@@ -1,14 +1,35 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { supabase } from '../supabase';
+
+const NIVELES_COLA = ['Sin cola', 'Cola corta', 'Cola larga'];
 
 export default function ModalSurtirGasolina({ motoId, userId, kilometrajeMoto = 0, onClose, onAnotado }) {
   const [litros, setLitros] = useState('');
   const [precioDolares, setPrecioDolares] = useState('');
   const [kilometrajeActual, setKilometrajeActual] = useState('');
   const [notas, setNotas] = useState('');
+  const [estaciones, setEstaciones] = useState([]);
+  const [modoLugar, setModoLugar] = useState('no');
+  const [estacionId, setEstacionId] = useState('');
+  const [lugarTexto, setLugarTexto] = useState('');
+  const [actualizarRadar, setActualizarRadar] = useState(true);
+  const [colaBomba, setColaBomba] = useState('Sin cola');
   
   const [cargando, setCargando] = useState(false);
   const [error, setError] = useState(null);
+
+  useEffect(() => {
+    let activo = true;
+    supabase
+      .from('estaciones_servicio')
+      .select('id, nombre, confirmaciones')
+      .order('nombre', { ascending: true })
+      .then(({ data, error: cargaError }) => {
+        if (!activo) return;
+        if (!cargaError && data) setEstaciones(data);
+      });
+    return () => { activo = false; };
+  }, []);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -34,6 +55,12 @@ export default function ModalSurtirGasolina({ motoId, userId, kilometrajeMoto = 
         .maybeSingle();
 
       const kmGuardado = Number(motoActual?.kilometraje ?? kilometrajeMoto) || 0;
+      const estacionSeleccionada = modoLugar === 'bomba'
+        ? estaciones.find(item => item.id === estacionId)
+        : null;
+      const lugarGuardado = modoLugar === 'otro'
+        ? lugarTexto.trim()
+        : estacionSeleccionada?.nombre || null;
 
       const { error: dbError } = await supabase
         .from('registro_gasolina')
@@ -44,7 +71,9 @@ export default function ModalSurtirGasolina({ motoId, userId, kilometrajeMoto = 
           precio_dolares: precioNumerico,
           kilometraje: kmNumerico,
           fecha: new Date().toISOString().split('T')[0],
-          notas: notas || 'Tanque full'
+          notas: notas || 'Tanque full',
+          estacion_id: estacionSeleccionada?.id || null,
+          lugar_texto: lugarGuardado
         });
 
       if (dbError) throw dbError;
@@ -58,11 +87,32 @@ export default function ModalSurtirGasolina({ motoId, userId, kilometrajeMoto = 
         if (odometroError) throw odometroError;
       }
 
+      let avisoRadar = '';
+      if (estacionSeleccionada && actualizarRadar) {
+        const { error: radarError } = await supabase
+          .from('estaciones_servicio')
+          .update({
+            estado_actual: 'Surtiendo',
+            nivel_cola: colaBomba,
+            ultima_actualizacion: new Date().toISOString(),
+            confirmaciones: (estacionSeleccionada.confirmaciones || 0) + 1,
+          })
+          .eq('id', estacionSeleccionada.id);
+
+        if (radarError) avisoRadar = 'El tanqueo se guardó, pero no se pudo actualizar el Radar.';
+      }
+
       // Éxito: Limpiamos y cerramos
       setLitros('');
       setPrecioDolares('');
       setKilometrajeActual('');
       setNotas('');
+      setModoLugar('no');
+      setEstacionId('');
+      setLugarTexto('');
+      setActualizarRadar(true);
+      setColaBomba('Sin cola');
+      if (avisoRadar) setError(avisoRadar);
       
       // Llamamos al callback para que el Garaje sepa que se anotó y muestre el Toast verde
       if (onAnotado) onAnotado();
@@ -157,6 +207,80 @@ export default function ModalSurtirGasolina({ motoId, userId, kilometrajeMoto = 
               rows="2"
               className="p-3 rounded-xl border border-neutral-300 dark:border-gray-700 bg-neutral-50 dark:bg-[#2a2a2a] text-neutral-900 dark:text-white focus:outline-none focus:border-[#84cc16] resize-none"
             />
+          </div>
+
+          <div className="flex flex-col gap-2 rounded-xl border border-neutral-200 dark:border-gray-700 p-3">
+            <label className="text-xs font-semibold text-neutral-500 dark:text-gray-400 uppercase tracking-wider">¿Dónde surtiste? (Opcional)</label>
+            <div className="flex gap-2">
+              {[
+                { id: 'no', label: 'No especificar' },
+                { id: 'bomba', label: 'Bomba registrada' },
+                { id: 'otro', label: 'Otro sitio' },
+              ].map((modo) => (
+                <button
+                  key={modo.id}
+                  type="button"
+                  onClick={() => setModoLugar(modo.id)}
+                  className={`flex-1 min-h-10 rounded-lg px-2 py-2 text-[10px] font-bold transition-colors ${modoLugar === modo.id ? 'bg-[#84cc16] text-black' : 'bg-neutral-100 text-neutral-600 dark:bg-[#2a2a2a] dark:text-gray-300'}`}
+                >
+                  {modo.label}
+                </button>
+              ))}
+            </div>
+
+            {modoLugar === 'bomba' && (
+              <>
+                <select
+                  value={estacionId}
+                  onChange={(e) => setEstacionId(e.target.value)}
+                  className="w-full min-h-11 rounded-xl border border-neutral-300 dark:border-gray-700 bg-neutral-50 dark:bg-[#2a2a2a] p-3 text-sm text-neutral-900 dark:text-white focus:outline-none focus:border-[#84cc16]"
+                >
+                  <option value="">Selecciona una bomba</option>
+                  {estaciones.map((estacion) => (
+                    <option key={estacion.id} value={estacion.id}>{estacion.nombre}</option>
+                  ))}
+                </select>
+
+                {estacionId && (
+                  <div className="rounded-lg border border-[#84cc16]/30 bg-[#84cc16]/5 p-3">
+                    <label className="flex min-h-10 items-center gap-2 text-xs font-bold text-neutral-800 dark:text-neutral-100">
+                      <input
+                        type="checkbox"
+                        checked={actualizarRadar}
+                        onChange={(e) => setActualizarRadar(e.target.checked)}
+                        className="h-4 w-4 accent-[#84cc16]"
+                      />
+                      Actualizar estado de esta bomba en el Radar
+                    </label>
+                    {actualizarRadar && (
+                      <div className="mt-2 flex gap-2">
+                        {NIVELES_COLA.map((nivel) => (
+                          <button
+                            key={nivel}
+                            type="button"
+                            onClick={() => setColaBomba(nivel)}
+                            className={`flex-1 min-h-10 rounded-lg border px-1 py-2 text-[10px] font-bold transition-colors ${colaBomba === nivel ? 'border-[#84cc16]/50 bg-[#84cc16]/15 text-lime-700 dark:text-lime-300' : 'border-neutral-300 text-neutral-600 dark:border-gray-600 dark:text-gray-300'}`}
+                          >
+                            {nivel}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </>
+            )}
+
+            {modoLugar === 'otro' && (
+              <input
+                type="text"
+                value={lugarTexto}
+                onChange={(e) => setLugarTexto(e.target.value)}
+                placeholder="Ej. Pimpina, Bomba en carretera"
+                maxLength={80}
+                className="w-full min-h-11 rounded-xl border border-neutral-300 dark:border-gray-700 bg-neutral-50 dark:bg-[#2a2a2a] p-3 text-sm text-neutral-900 dark:text-white focus:outline-none focus:border-[#84cc16]"
+              />
+            )}
           </div>
 
           <button 

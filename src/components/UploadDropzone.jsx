@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { motion, useAnimationControls } from "framer-motion";
 import { Check, Upload as UpIcon } from "lucide-react";
 import "./UploadDropzone.css";
@@ -32,7 +32,7 @@ function Page({ f, size = 40 }) {
   );
 }
 
-export function UploadDropzone({ onFileSelect, speed = 50 }) {
+export function UploadDropzone({ onFileSelect }) {
   const [phase, setPhase] = useState({ kind: "idle" }); 
   const [over, setOver] = useState(false);
   const [refuse, setRefuse] = useState(null);
