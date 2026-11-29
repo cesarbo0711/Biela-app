@@ -1,6 +1,24 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { MapContainer, TileLayer, Marker, Popup, Tooltip, useMapEvents } from 'react-leaflet';
 import L from 'leaflet';
+import {
+  AlertTriangle,
+  ArrowLeft,
+  CheckCircle2,
+  Clock,
+  Crosshair,
+  DollarSign,
+  Fuel,
+  Globe,
+  MapPin,
+  Phone,
+  Plus,
+  Sparkles,
+  ThumbsUp,
+  Trash2,
+  Users,
+  X,
+} from 'lucide-react';
 import { supabase } from '../supabase'; 
 import { useNavigate } from 'react-router-dom';
 import { MapSkeleton } from '../components/BielaSkeletons.jsx';
@@ -67,9 +85,16 @@ function obtenerUbicacion() {
 }
 
 function colorCola(nivel) {
-  if (nivel === 'Sin cola') return 'border-green-500/30 bg-green-500/15 text-green-400';
-  if (nivel === 'Cola corta') return 'border-yellow-500/30 bg-yellow-500/15 text-yellow-400';
-  return 'border-red-500/30 bg-red-500/15 text-red-400';
+  if (nivel === 'Sin cola') return 'border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-300';
+  if (nivel === 'Cola corta') return 'border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-300';
+  return 'border-red-500/30 bg-red-500/10 text-red-600 dark:text-red-300';
+}
+
+function estadoTheme(estado) {
+  if (estado === 'Surtiendo') return { texto: 'text-lime-600 dark:text-lime-300', punto: '#84cc16' };
+  if (estado === 'Cerrada') return { texto: 'text-red-600 dark:text-red-400', punto: '#ef4444' };
+  if (estado === 'Solo Gasoil') return { texto: 'text-amber-600 dark:text-amber-400', punto: '#f59e0b' };
+  return { texto: 'text-zinc-500 dark:text-zinc-400', punto: '#6b7280' };
 }
 
 export default function MapaGasolina() {
@@ -103,13 +128,13 @@ export default function MapaGasolina() {
     try {
       const { data, error } = await supabase.from('estaciones_servicio').select('*');
       if (error) {
-        console.error("❌ Error Supabase:", error.message);
+        console.error("Error Supabase:", error.message);
       } else {
         const estacionesValidas = data.filter(e => e.latitud != null && e.longitud != null);
         setEstacionesFull(estacionesValidas || []);
       }
     } catch (error) {
-      console.error("❌ Error Supabase:", error.message);
+      console.error("Error Supabase:", error.message);
     } finally {
       setCargando(false);
     }
@@ -211,13 +236,6 @@ export default function MapaGasolina() {
     }
   };
 
-  const getColorPorEstado = (estado) => {
-    if (estado === 'Surtiendo') return 'text-green-500 font-bold';
-    if (estado === 'Cerrada') return 'text-red-500 font-bold';
-    if (estado === 'Solo Gasoil') return 'text-orange-500 font-bold';
-    return 'text-gray-400 font-bold';
-  };
-
   const crearIconoPorEstado = (estado) => {
     let colorPrincipal = '#6b7280'; 
     let colorFondo = 'rgba(107, 114, 128, 0.2)';
@@ -278,34 +296,57 @@ export default function MapaGasolina() {
     return `¡Epa! Hay ${activas} bombas soltando gasolina ahorita mismo. Tienes opciones para escoger, ¡revisa el mapa y arranca!`;
   };
 
-  const isLight = document.documentElement.classList.contains('light-mode');
-
   return (
     <div className="biela-fade-in flex flex-col h-screen bg-[var(--bg-base)] text-[var(--text-main)] overflow-hidden relative">
-      <header className="bg-[var(--bg-surface)]/95 p-4 flex flex-col border-b border-[var(--border-color)] z-[1000] relative shadow-md gap-3 backdrop-blur">
+      <header className="flex flex-col gap-3 border-b border-[var(--border-color)] bg-[var(--bg-surface)]/95 p-4 shadow-md backdrop-blur z-[1000] relative">
         <div className="flex items-center justify-between">
-          <button onClick={() => navigate(-1)} className="text-[#84cc16] hover:opacity-80 transition-colors">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+          <button
+            type="button"
+            onClick={() => navigate(-1)}
+            aria-label="Volver"
+            className="grid h-10 w-10 place-items-center rounded-full border border-[var(--border-color)] text-[var(--text-muted)] transition-colors hover:text-[var(--text-main)]"
+          >
+            <ArrowLeft size={20} />
           </button>
-          <h1 className="text-xl font-bold tracking-wide">Radar de Bombas</h1>
-          <button onClick={() => setModoAgregar(!modoAgregar)} className={`p-2 rounded-full transition-colors ${modoAgregar ? 'bg-red-500 text-white' : 'bg-[#84cc16] text-black'}`}>
-            {modoAgregar ? <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg> : <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>}
+          <h1 className="text-lg font-bold tracking-tight">Radar de Bombas</h1>
+          <button
+            type="button"
+            onClick={() => setModoAgregar(!modoAgregar)}
+            aria-label={modoAgregar ? 'Cancelar agregar bomba' : 'Agregar bomba'}
+            className={`grid h-10 w-10 place-items-center rounded-full border transition-colors ${modoAgregar ? 'border-red-500/40 bg-red-500/10 text-red-500' : 'border-transparent bg-lime-500 text-black'}`}
+          >
+            {modoAgregar ? <X size={18} /> : <Plus size={20} />}
           </button>
         </div>
 
         {!modoAgregar && (
           <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-hide">
-            <button onClick={() => setFiltroActivo('Todas')} className={`px-4 py-1 rounded-full text-xs font-bold whitespace-nowrap transition-colors ${filtroActivo === 'Todas' ? 'bg-[#84cc16] text-black' : 'bg-neutral-800 text-neutral-400'}`}>🌎 Todas</button>
-            <button onClick={() => setFiltroActivo('Surtiendo')} className={`px-4 py-1 rounded-full text-xs font-bold whitespace-nowrap transition-colors ${filtroActivo === 'Surtiendo' ? 'bg-green-600 text-white' : 'bg-neutral-800 text-neutral-400'}`}>✅ Solo Surtiendo</button>
-            <button onClick={() => setFiltroActivo('Dólares')} className={`px-4 py-1 rounded-full text-xs font-bold whitespace-nowrap transition-colors ${filtroActivo === 'Dólares' ? 'bg-blue-600 text-white' : 'bg-neutral-800 text-neutral-400'}`}>💵 Dólares</button>
-            <button onClick={() => setFiltroActivo('Subsidiada')} className={`px-4 py-1 rounded-full text-xs font-bold whitespace-nowrap transition-colors ${filtroActivo === 'Subsidiada' ? 'bg-purple-600 text-white' : 'bg-neutral-800 text-neutral-400'}`}>🇻🇪 Subsidiada</button>
+            {[
+              { id: 'Todas', label: 'Todas', Icono: Globe },
+              { id: 'Surtiendo', label: 'Surtiendo', Icono: CheckCircle2 },
+              { id: 'Dólares', label: 'Dólares', Icono: DollarSign },
+              { id: 'Subsidiada', label: 'Subsidiada', Icono: Fuel },
+            ].map(({ id, label, Icono }) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setFiltroActivo(id)}
+                className={`inline-flex min-h-10 items-center gap-1.5 rounded-full border px-3 text-[11px] font-bold whitespace-nowrap transition-colors ${
+                  filtroActivo === id
+                    ? 'border-transparent bg-lime-500 text-black'
+                    : 'border-[var(--border-color)] text-[var(--text-muted)]'
+                }`}
+              >
+                <Icono size={13} /> {label}
+              </button>
+            ))}
           </div>
         )}
       </header>
 
       {modoAgregar && !mostrarFormNuevo && (
-        <div className="absolute top-32 left-0 right-0 z-[2000] flex justify-center animate-fade-in pointer-events-none">
-          <div className="bg-neutral-900/90 border border-[#84cc16] text-white px-4 py-2 rounded-full text-sm font-bold shadow-lg backdrop-blur-sm">
+        <div className="pointer-events-none absolute top-32 left-0 right-0 z-[2000] flex justify-center animate-fade-in">
+          <div className="rounded-full border border-lime-500/40 bg-[var(--bg-surface)]/90 px-4 py-2 text-xs font-bold text-[var(--text-main)] shadow-lg backdrop-blur">
             Mueve el mapa para ubicar la bomba
           </div>
         </div>
@@ -313,77 +354,141 @@ export default function MapaGasolina() {
 
       <div className="flex-grow relative z-0">
         {modoAgregar && (
-          <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 z-[1000] pointer-events-none">
-            <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#84cc16" strokeWidth="2" className="drop-shadow-lg">
-              <circle cx="12" cy="12" r="10"></circle><line x1="12" y1="2" x2="12" y2="6"></line><line x1="12" y1="18" x2="12" y2="22"></line><line x1="2" y1="12" x2="6" y2="12"></line><line x1="18" y1="12" x2="22" y2="12"></line><circle cx="12" cy="12" r="2" fill="#84cc16"></circle>
-            </svg>
+          <div className="pointer-events-none absolute top-1/2 left-1/2 z-[1000] -translate-x-1/2 -translate-y-1/2 text-lime-500 drop-shadow-lg">
+            <Crosshair size={40} />
           </div>
         )}
 
-        <MapContainer center={defaultCenter} zoom={14} className="w-full h-full" style={isLight ? undefined : { filter: 'invert(90%) hue-rotate(180deg) brightness(95%) contrast(85%)' }}>
+        <MapContainer center={defaultCenter} zoom={14} className="biela-map h-full w-full">
           {modoAgregar && <MapCenterTracker onCenterChange={setCentroActual} />}
           <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" attribution="" />
 
           {!modoAgregar && estaciones.map((bomba) => {
             const caducada = esReporteCaducado(bomba);
             const estadoIcono = estadoVisual(bomba);
+            const temaEstado = estadoTheme(estadoIcono);
             const nivelCola = bomba.nivel_cola || 'Sin cola';
+            const ModalidadIcono = bomba.tipo === 'Dólares' ? DollarSign : Fuel;
             return (
               <Marker key={bomba.id} position={[bomba.latitud, bomba.longitud]} icon={crearIconoPorEstado(estadoIcono)}>
-                <Tooltip direction="top" offset={[0, -10]} opacity={1} permanent className="bg-neutral-900/90 text-white font-bold text-[10px] uppercase tracking-wider border border-neutral-700 shadow-md backdrop-blur-sm rounded-md px-2 py-0.5">
-                  {bomba.nombre}{caducada ? ' · reporte antiguo' : ''}
+                <Tooltip direction="top" offset={[0, -10]} opacity={1} permanent className="biela-map-tooltip text-[10px] font-bold uppercase tracking-wider">
+                  {bomba.nombre}{caducada ? ' · sin reporte reciente' : ''}
                 </Tooltip>
 
                 <Popup className="biela-dark-popup">
-                  <div className="p-2 min-w-[220px] rounded-lg shadow-2xl -m-4 relative bg-[var(--bg-surface)] text-[var(--text-main)] dark:bg-neutral-900 dark:text-neutral-200">
+                  <div className="relative text-[var(--text-main)]">
                     {usuarioActual && bomba.reportado_por === usuarioActual.id && (
-                      <button onClick={(e) => { e.preventDefault(); e.stopPropagation(); eliminarBomba(bomba.id, bomba.nombre); }} disabled={cargandoReporte} className="absolute top-2 right-2 text-neutral-500 hover:text-red-500 p-1 bg-neutral-950 rounded z-50 transition-colors pointer-events-auto">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+                      <button
+                        type="button"
+                        onClick={(e) => { e.preventDefault(); e.stopPropagation(); eliminarBomba(bomba.id, bomba.nombre); }}
+                        disabled={cargandoReporte}
+                        aria-label="Eliminar bomba"
+                        className="absolute right-11 top-3 z-50 grid h-7 w-7 place-items-center rounded-full border border-[var(--border-color)] text-[var(--text-muted)] transition-colors hover:text-red-500"
+                      >
+                        <Trash2 size={14} />
                       </button>
                     )}
-                    <div className="mb-2 border-b border-[var(--border-color)] pb-2 pr-6 dark:border-neutral-700">
-                      <h3 className="font-bold text-[1.1rem] leading-tight">{bomba.nombre}</h3>
-                      <div className="flex justify-between items-center mt-1">
-                        <span className={`text-[0.65rem] font-bold uppercase tracking-widest px-1 py-0.5 rounded ${bomba.tipo === 'Dólares' ? 'bg-blue-900/50 text-blue-400' : 'bg-purple-900/50 text-purple-400'}`}>{bomba.tipo || 'General'}</span>
-                        <span className="text-xs font-mono text-[#84cc16]">📞 {bomba.telefono || 'Sin Nro.'}</span>
+
+                    <div className="border-b border-[var(--border-color)] px-4 pb-3 pt-4 pr-11">
+                      <h3 className="text-base font-bold tracking-tight">{bomba.nombre}</h3>
+                      <div className="mt-1 flex items-center gap-1.5 text-[11px] text-[var(--text-muted)]">
+                        <ModalidadIcono size={13} />
+                        <span>{bomba.tipo || 'General'}</span>
+                        <span className="opacity-40">/</span>
+                        <span className="truncate">{bomba.direccion || bomba.referencia || 'Sin referencia'}</span>
                       </div>
+                      {bomba.telefono && (
+                        <div className="mt-1 flex items-center gap-1.5 text-[11px] text-[var(--text-muted)]">
+                          <Phone size={12} /> {bomba.telefono}
+                        </div>
+                      )}
                     </div>
-                    {caducada && (
-                      <div className="mb-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-2 py-1.5 text-[0.68rem] font-bold text-amber-600 dark:text-amber-300">
-                        ⚠️ Reporte antiguo (Hace {Math.max(1, Math.floor(minutosDesde(bomba.ultima_actualizacion) / 60))} hr) — Confirmar antes de ir
+
+                    <div className="mx-4 mt-3 rounded-xl border border-[var(--border-color)] bg-[var(--bg-surface)]/60 p-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-2 text-xs font-bold">
+                          <span className="h-2 w-2 rounded-full" style={{ backgroundColor: temaEstado.punto }} />
+                          <span className={temaEstado.texto}>
+                            {estadoIcono === 'Caducado' ? 'Sin reporte reciente' : estadoIcono}
+                          </span>
+                        </span>
+                        <span className={`rounded-full border px-2 py-0.5 text-[10px] font-bold ${colorCola(nivelCola)}`}>{nivelCola}</span>
                       </div>
-                    )}
-                    <div className="mb-4 rounded-xl border border-[var(--border-color)] bg-[var(--bg-surface)] p-2 dark:border-neutral-800 dark:bg-neutral-950">
-                      <p className="text-xs text-[var(--text-muted)] mb-1 font-semibold uppercase">Estatus Reportado</p>
-                      <p className={`text-base tracking-wide ${getColorPorEstado(estadoIcono)}`}>● {estadoIcono}</p>
-                      <p className="text-[0.7rem] text-[var(--text-muted)] mt-1">⏱️ {tiempoRelativo(bomba.ultima_actualizacion)}</p>
-                      <div className="mt-2 flex items-center justify-between gap-2">
-                        <span className="text-[0.68rem] font-bold uppercase tracking-wider text-[var(--text-muted)]">Cola</span>
-                        <span className={`rounded-full border px-2 py-0.5 text-[0.68rem] font-bold ${colorCola(nivelCola)}`}>{nivelCola}</span>
-                      </div>
-                      <p className="mt-1 text-[0.68rem] font-bold text-[var(--text-muted)]">
-                        {bomba.verificado_gps ? '📍 Verificado en sitio' : '🌐 Reporte remoto'}
-                      </p>
-                      <p className="mt-1 text-[0.68rem] text-[var(--text-muted)]">👥 Confirmado por {bomba.confirmaciones || 1} piloto(s)</p>
-                    </div>
-                    <div className="mt-3 pt-3 border-t border-[var(--border-color)] pointer-events-auto dark:border-neutral-700">
-                      <p className="text-xs font-bold text-[var(--text-muted)] mb-2 text-center">¿Estás en esta bomba?</p>
-                      <div className="mb-2">
-                        <p className="text-[0.65rem] font-bold uppercase tracking-widest text-[var(--text-muted)] mb-1">Nivel de cola al reportar</p>
-                        <div className="flex gap-1">
-                          {NIVELES_COLA.map((nivel) => (
-                            <button key={nivel} type="button" onClick={(e) => { e.preventDefault(); e.stopPropagation(); setColaReporte(nivel); }} className={`flex-1 rounded-lg border px-1 py-1.5 text-[0.65rem] font-bold transition-colors ${colaReporte === nivel ? colorCola(nivel) : 'border-[var(--border-color)] text-[var(--text-muted)]'}`}>{nivel}</button>
-                          ))}
+
+                      {caducada && (
+                        <div className="mt-2 flex items-center gap-1.5 text-[11px] font-semibold text-amber-600 dark:text-amber-300">
+                          <AlertTriangle size={13} />
+                          Reporte de hace {Math.max(1, Math.floor(minutosDesde(bomba.ultima_actualizacion) / 60))} h — confirma antes de ir
+                        </div>
+                      )}
+
+                      <div className="mt-2 space-y-1 text-[11px] text-[var(--text-muted)]">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <Clock size={13} />
+                          <span>{tiempoRelativo(bomba.ultima_actualizacion)}</span>
+                          <span className={`inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[10px] font-bold ${bomba.verificado_gps ? 'border-lime-500/30 bg-lime-500/10 text-lime-600 dark:text-lime-300' : 'border-[var(--border-color)]'}`}>
+                            {bomba.verificado_gps ? <MapPin size={12} /> : <Globe size={12} />}
+                            {bomba.verificado_gps ? 'En sitio' : 'Remoto'}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          <Users size={13} />
+                          <span>Confirmado por {bomba.confirmaciones || 1} piloto(s)</span>
                         </div>
                       </div>
-                      <div className="flex flex-col gap-2 relative z-50">
-                        <button type="button" onClick={(e) => { e.preventDefault(); e.stopPropagation(); reportarEstatus(bomba.id, 'Surtiendo'); }} disabled={cargandoReporte} className="w-full bg-green-600 hover:bg-green-500 text-white text-xs font-bold py-3 px-3 rounded-lg shadow-lg active:scale-95">¡ESTÁN SURTIENDO!</button>
-                        <div className="flex gap-2 w-full">
-                          <button type="button" onClick={(e) => { e.preventDefault(); e.stopPropagation(); reportarEstatus(bomba.id, 'Cerrada'); }} disabled={cargandoReporte} className="flex-1 bg-red-600 hover:bg-red-500 text-white text-[0.7rem] font-bold py-2.5 rounded-lg active:scale-95 uppercase">Cerrada</button>
-                          <button type="button" onClick={(e) => { e.preventDefault(); e.stopPropagation(); reportarEstatus(bomba.id, 'Solo Gasoil'); }} disabled={cargandoReporte} className="flex-1 bg-orange-500 hover:bg-orange-400 text-white text-[0.7rem] font-bold py-2.5 rounded-lg active:scale-95 uppercase">Gasoil</button>
-                        </div>
-                        <button type="button" onClick={(e) => { e.preventDefault(); e.stopPropagation(); confirmarBomba(bomba); }} disabled={cargandoReporte} className="w-full rounded-lg border border-[#84cc16]/40 bg-[#84cc16]/10 py-2.5 text-[0.7rem] font-bold text-lime-700 active:scale-95 dark:text-lime-300">👍 Confirmar que sigue igual</button>
+                    </div>
+
+                    <div className="p-4 pt-3">
+                      <p className="text-[10px] font-bold uppercase tracking-widest text-[var(--text-muted)]">Actualizar estado</p>
+                      <div className="mt-2 grid grid-cols-3 gap-1 rounded-xl border border-[var(--border-color)] p-1">
+                        {NIVELES_COLA.map((nivel) => (
+                          <button
+                            key={nivel}
+                            type="button"
+                            onClick={(e) => { e.preventDefault(); e.stopPropagation(); setColaReporte(nivel); }}
+                            className={`min-h-9 rounded-lg px-1 text-[10px] font-bold transition-colors ${colaReporte === nivel ? colorCola(nivel) : 'text-[var(--text-muted)]'}`}
+                          >
+                            {nivel}
+                          </button>
+                        ))}
                       </div>
+
+                      <div className="mt-3 grid grid-cols-2 gap-2">
+                        <button
+                          type="button"
+                          onClick={(e) => { e.preventDefault(); e.stopPropagation(); reportarEstatus(bomba.id, 'Surtiendo'); }}
+                          disabled={cargandoReporte}
+                          className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-lime-500 px-2 text-xs font-bold text-black transition-opacity hover:opacity-90"
+                        >
+                          <CheckCircle2 size={14} /> Surtiendo
+                        </button>
+                        <button
+                          type="button"
+                          onClick={(e) => { e.preventDefault(); e.stopPropagation(); reportarEstatus(bomba.id, 'Cerrada'); }}
+                          disabled={cargandoReporte}
+                          className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-red-500/30 bg-red-500/10 px-2 text-xs font-bold text-red-600 transition-opacity hover:opacity-90 dark:text-red-300"
+                        >
+                          <X size={14} /> Cerrada
+                        </button>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={(e) => { e.preventDefault(); e.stopPropagation(); reportarEstatus(bomba.id, 'Solo Gasoil'); }}
+                        disabled={cargandoReporte}
+                        className="mt-2 inline-flex min-h-10 w-full items-center justify-center gap-1.5 rounded-xl border border-amber-500/30 bg-amber-500/10 text-[11px] font-bold text-amber-600 dark:text-amber-300"
+                      >
+                        <Fuel size={14} /> Solo gasoil
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={(e) => { e.preventDefault(); e.stopPropagation(); confirmarBomba(bomba); }}
+                        disabled={cargandoReporte}
+                        className="mt-2 inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--border-color)] text-xs font-bold text-[var(--text-main)] transition-colors hover:bg-[var(--bg-surface)]"
+                      >
+                        <ThumbsUp size={14} /> Confirmar que sigue igual
+                      </button>
                     </div>
                   </div>
                 </Popup>
@@ -398,75 +503,137 @@ export default function MapaGasolina() {
           BOTÓN FLOTANTE: BUJÍA (RESUMEN DE IA)
           ========================================================= */}
     {!modoAgregar && (
-        <button 
+        <button
+          type="button"
           onClick={() => setMostrarBujia(!mostrarBujia)}
-          className={`absolute bottom-28 left-6 z-[2000] p-4 rounded-full shadow-lg transition-transform hover:scale-105 active:scale-95 flex items-center justify-center ${mostrarBujia ? 'bg-neutral-800 border-2 border-neutral-600' : 'bg-gradient-to-r from-lime-400 to-lime-600 shadow-[0_0_20px_rgba(132,204,22,0.5)]'}`}
+          aria-label={mostrarBujia ? 'Cerrar resumen de Bujía' : 'Ver resumen de Bujía'}
+          className={`absolute bottom-28 left-6 z-[2000] grid h-14 w-14 place-items-center rounded-full shadow-lg transition-transform hover:scale-105 active:scale-95 ${mostrarBujia ? 'border border-[var(--border-color)] bg-[var(--bg-surface)] text-[var(--text-main)]' : 'bg-lime-500 text-black'}`}
         >
-          {mostrarBujia ? (
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.5"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
-          ) : (
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="black" strokeWidth="2.5"><path d="M12 2a2 2 0 0 1 2 2v2a2 2 0 0 1-2 2h0a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z"></path><path d="M4 8h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V10a2 2 0 0 1 2-2z"></path><line x1="8" y1="12" x2="8" y2="12"></line><line x1="16" y1="12" x2="16" y2="12"></line><path d="M10 16h4"></path></svg>
-          )}
+          {mostrarBujia ? <X size={20} /> : <Sparkles size={22} />}
         </button>
       )}
 
-      {/* CUADRO DE DIÁLOGO DE BUJÍA (RESUMEN) */}
       {mostrarBujia && !modoAgregar && (
-        <div className="absolute bottom-28 left-[4.5rem] ml-2 right-6 z-[2000] bg-neutral-900/95 border border-lime-500/50 backdrop-blur-md rounded-2xl rounded-bl-none p-4 shadow-2xl animate-in fade-in zoom-in duration-200">
+        <div className="absolute bottom-28 left-[4.5rem] ml-2 right-6 z-[2000] rounded-2xl rounded-bl-none border border-[var(--border-color)] bg-[var(--bg-surface)]/95 p-4 shadow-2xl backdrop-blur-md animate-in fade-in zoom-in duration-200">
           <div className="flex gap-3">
-             <div className="w-10 h-10 rounded-full bg-lime-500/20 border border-lime-500 flex items-center justify-center flex-shrink-0">
-               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#84cc16" strokeWidth="2"><path d="M12 2a2 2 0 0 1 2 2v2a2 2 0 0 1-2 2h0a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z"></path><path d="M4 8h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V10a2 2 0 0 1 2-2z"></path><path d="M10 16h4"></path></svg>
-             </div>
-             <div>
-               <h3 className="text-lime-400 font-black text-sm uppercase tracking-wide mb-1">BujÍA dice:</h3>
-               <p className="text-sm text-neutral-200 font-medium leading-tight">
-                 {mensajeBujia()}
-               </p>
-             </div>
+            <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-lime-500/40 bg-lime-500/10 text-lime-600 dark:text-lime-300">
+              <Sparkles size={18} />
+            </div>
+            <div>
+              <h3 className="mb-1 text-xs font-bold uppercase tracking-widest text-lime-600 dark:text-lime-300">Bujía dice</h3>
+              <p className="text-sm font-medium leading-tight text-[var(--text-main)]">
+                {mensajeBujia()}
+              </p>
+            </div>
           </div>
         </div>
       )}
 
       {modoAgregar && !mostrarFormNuevo && (
         <div className="absolute bottom-28 left-0 right-0 z-[2000] px-6">
-          <button onClick={() => setMostrarFormNuevo(true)} className="w-full bg-[#84cc16] text-black font-extrabold text-lg py-4 rounded-2xl shadow-[0_0_20px_rgba(132,204,22,0.4)] active:scale-95">¡Agregar aquí!</button>
+          <button
+            type="button"
+            onClick={() => setMostrarFormNuevo(true)}
+            className="w-full rounded-2xl bg-lime-500 py-4 text-base font-bold text-black shadow-lg active:scale-95"
+          >
+            Agregar aquí
+          </button>
         </div>
       )}
 
       {mostrarFormNuevo && (
-        <div className="absolute inset-0 z-[3000] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-neutral-900 border border-neutral-700 w-full max-w-sm rounded-2xl p-6 shadow-2xl">
-            <h2 className="text-xl font-bold text-white mb-4">Nueva Estación</h2>
-            <div className="mb-4">
-              <label className="text-xs text-neutral-400 font-bold uppercase mb-1 block">Nombre</label>
-              <input type="text" value={nuevaBombaNombre} onChange={(e) => setNuevaBombaNombre(e.target.value)} className="w-full bg-neutral-950 border border-neutral-700 rounded-xl p-3 text-white focus:border-[#84cc16] focus:outline-none" placeholder="Ej. Bomba Los Cedros"/>
+        <div className="absolute inset-0 z-[3000] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-sm rounded-2xl border border-[var(--border-color)] bg-[var(--bg-surface)] p-6 text-[var(--text-main)] shadow-2xl">
+            <div className="mb-4 flex items-center justify-between">
+              <h2 className="text-lg font-bold tracking-tight">Nueva estación</h2>
+              <button
+                type="button"
+                onClick={() => setMostrarFormNuevo(false)}
+                aria-label="Cerrar"
+                className="grid h-8 w-8 place-items-center rounded-full border border-[var(--border-color)] text-[var(--text-muted)]"
+              >
+                <X size={15} />
+              </button>
             </div>
             <div className="mb-4">
-              <label className="text-xs text-neutral-400 font-bold uppercase mb-2 block">Tipo de Bomba</label>
+              <label className="mb-1 block text-[10px] font-bold uppercase tracking-widest text-[var(--text-muted)]">Nombre</label>
+              <input
+                type="text"
+                value={nuevaBombaNombre}
+                onChange={(e) => setNuevaBombaNombre(e.target.value)}
+                className="w-full rounded-xl border border-[var(--border-color)] bg-[var(--bg-base)] p-3 text-sm text-[var(--text-main)] focus:border-lime-500 focus:outline-none"
+                placeholder="Ej. Bomba Los Cedros"
+              />
+            </div>
+            <div className="mb-4">
+              <label className="mb-2 block text-[10px] font-bold uppercase tracking-widest text-[var(--text-muted)]">Tipo de bomba</label>
               <div className="flex gap-2">
-                <button onClick={() => setNuevaBombaTipo('Dólares')} className={`flex-1 py-2 rounded-lg text-xs font-bold transition-all ${nuevaBombaTipo === 'Dólares' ? 'bg-blue-600 text-white' : 'bg-neutral-800 text-neutral-400'}`}>💵 Dólares</button>
-                <button onClick={() => setNuevaBombaTipo('Subsidiada')} className={`flex-1 py-2 rounded-lg text-xs font-bold transition-all ${nuevaBombaTipo === 'Subsidiada' ? 'bg-purple-600 text-white' : 'bg-neutral-800 text-neutral-400'}`}>🇻🇪 Subsidiada</button>
+                <button
+                  type="button"
+                  onClick={() => setNuevaBombaTipo('Dólares')}
+                  className={`inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border text-[11px] font-bold transition-colors ${nuevaBombaTipo === 'Dólares' ? 'border-transparent bg-lime-500 text-black' : 'border-[var(--border-color)] text-[var(--text-muted)]'}`}
+                >
+                  <DollarSign size={14} /> Dólares
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setNuevaBombaTipo('Subsidiada')}
+                  className={`inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border text-[11px] font-bold transition-colors ${nuevaBombaTipo === 'Subsidiada' ? 'border-transparent bg-lime-500 text-black' : 'border-[var(--border-color)] text-[var(--text-muted)]'}`}
+                >
+                  <Fuel size={14} /> Subsidiada
+                </button>
               </div>
             </div>
-            <div className="mb-6">
-              <label className="text-xs text-neutral-400 font-bold uppercase mb-2 block">Estatus Actual</label>
-              <div className="flex gap-2">
-                <button onClick={() => setNuevaBombaEstatus('Surtiendo')} className={`flex-1 py-2 rounded-lg text-xs font-bold transition-all ${nuevaBombaEstatus === 'Surtiendo' ? 'bg-green-600 text-white border-2 border-green-400' : 'bg-neutral-800 text-neutral-400'}`}>Surtiendo</button>
-                <button onClick={() => setNuevaBombaEstatus('Cerrada')} className={`flex-1 py-2 rounded-lg text-xs font-bold transition-all ${nuevaBombaEstatus === 'Cerrada' ? 'bg-red-600 text-white border-2 border-red-400' : 'bg-neutral-800 text-neutral-400'}`}>Cerrada</button>
-                <button onClick={() => setNuevaBombaEstatus('Solo Gasoil')} className={`flex-1 py-2 rounded-lg text-xs font-bold transition-all ${nuevaBombaEstatus === 'Solo Gasoil' ? 'bg-orange-500 text-white border-2 border-orange-300' : 'bg-neutral-800 text-neutral-400'}`}>Gasoil</button>
-              </div>
-            </div>
             <div className="mb-4">
-              <label className="text-xs text-neutral-400 font-bold uppercase mb-2 block">Nivel de cola</label>
+              <label className="mb-2 block text-[10px] font-bold uppercase tracking-widest text-[var(--text-muted)]">Estatus actual</label>
               <div className="flex gap-2">
-                {NIVELES_COLA.map((nivel) => (
-                  <button key={nivel} onClick={() => setNuevaBombaCola(nivel)} className={`flex-1 py-2 rounded-lg text-xs font-bold transition-all ${nuevaBombaCola === nivel ? colorCola(nivel) : 'bg-neutral-800 text-neutral-400'}`}>{nivel}</button>
+                {[
+                  { id: 'Surtiendo', label: 'Surtiendo', Icono: CheckCircle2 },
+                  { id: 'Cerrada', label: 'Cerrada', Icono: X },
+                  { id: 'Solo Gasoil', label: 'Gasoil', Icono: Fuel },
+                ].map(({ id, label, Icono }) => (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => setNuevaBombaEstatus(id)}
+                    className={`inline-flex min-h-11 flex-1 items-center justify-center gap-1 rounded-xl border px-1 text-[10px] font-bold transition-colors ${nuevaBombaEstatus === id ? 'border-transparent bg-lime-500 text-black' : 'border-[var(--border-color)] text-[var(--text-muted)]'}`}
+                  >
+                    <Icono size={13} /> {label}
+                  </button>
                 ))}
               </div>
             </div>
-            <div className="flex gap-3 mt-4">
-              <button onClick={() => setMostrarFormNuevo(false)} className="flex-1 bg-neutral-800 text-white py-3 rounded-xl font-bold active:scale-95">Cancelar</button>
-              <button onClick={guardarNuevaBomba} disabled={cargandoReporte} className="flex-1 bg-[#84cc16] text-black py-3 rounded-xl font-bold active:scale-95">{cargandoReporte ? 'Guardando...' : 'Guardar'}</button>
+            <div className="mb-4">
+              <label className="mb-2 block text-[10px] font-bold uppercase tracking-widest text-[var(--text-muted)]">Nivel de cola</label>
+              <div className="flex gap-2">
+                {NIVELES_COLA.map((nivel) => (
+                  <button
+                    key={nivel}
+                    type="button"
+                    onClick={() => setNuevaBombaCola(nivel)}
+                    className={`min-h-10 flex-1 rounded-xl border px-1 text-[10px] font-bold transition-colors ${nuevaBombaCola === nivel ? colorCola(nivel) : 'border-[var(--border-color)] text-[var(--text-muted)]'}`}
+                  >
+                    {nivel}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="mt-4 flex gap-3">
+              <button
+                type="button"
+                onClick={() => setMostrarFormNuevo(false)}
+                className="min-h-11 flex-1 rounded-xl border border-[var(--border-color)] text-xs font-bold text-[var(--text-muted)]"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={guardarNuevaBomba}
+                disabled={cargandoReporte}
+                className="min-h-11 flex-1 rounded-xl bg-lime-500 text-xs font-bold text-black"
+              >
+                {cargandoReporte ? 'Guardando...' : 'Guardar'}
+              </button>
             </div>
           </div>
         </div>
