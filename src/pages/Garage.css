@@ -9,7 +9,7 @@
   min-width: 0;
   padding: 1.5rem;
   border-radius: 2rem;
-  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.12);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.06);
   transition: border-color 0.3s ease;
 }
 
@@ -62,8 +62,8 @@
   width: 70%;
   height: 60%;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(132, 204, 22, 0.08), transparent 68%);
-  filter: blur(22px);
+  background: transparent;
+  filter: none;
   transform: translateX(-50%);
   pointer-events: none;
 }
@@ -75,8 +75,8 @@
   width: 58%;
   height: 10px;
   border-radius: 50%;
-  background: rgba(0, 0, 0, 0.28);
-  filter: blur(14px);
+  background: rgba(0, 0, 0, 0.16);
+  filter: blur(8px);
   pointer-events: none;
 }
 
@@ -85,7 +85,7 @@
   z-index: 1;
   height: 14rem;
   object-fit: contain;
-  filter: drop-shadow(0 24px 20px rgba(0, 0, 0, 0.38));
+  filter: drop-shadow(0 12px 12px rgba(0, 0, 0, 0.18));
   animation: motoFloat 7s ease-in-out infinite;
 }
 
@@ -365,7 +365,7 @@
   max-height: 85dvh;
   overflow-y: auto;
   padding: 1.75rem;
-  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.16);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.12);
   animation: bielaPanelIn 0.32s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
@@ -548,21 +548,21 @@
 }
 
 :root.light-mode .moto-card {
-  box-shadow: 0 14px 40px rgba(23, 23, 23, 0.07);
+  box-shadow: 0 6px 16px rgba(23, 23, 23, 0.05);
 }
 
 :root.light-mode .moto-card:hover {
   border-color: rgba(255, 155, 113, 0.5);
-  box-shadow: 0 18px 48px rgba(23, 23, 23, 0.1);
+  box-shadow: 0 8px 20px rgba(23, 23, 23, 0.07);
 }
 
-:root.light-mode .moto-visual::before { background: radial-gradient(circle, rgba(255, 155, 113, 0.1), transparent 68%); }
-:root.light-mode .moto-visual::after { background: rgba(23, 23, 23, 0.16); }
-:root.light-mode .moto-image { filter: drop-shadow(0 20px 16px rgba(23, 23, 23, 0.18)); }
+:root.light-mode .moto-visual::before { background: transparent; }
+:root.light-mode .moto-visual::after { background: rgba(23, 23, 23, 0.12); }
+:root.light-mode .moto-image { filter: drop-shadow(0 10px 10px rgba(23, 23, 23, 0.12)); }
 :root.light-mode .moto-status.tone-ok .moto-status-dot { background: #15803d; }
 :root.light-mode .moto-status.tone-warn .moto-status-dot { background: #b45309; }
 :root.light-mode .moto-status.tone-danger .moto-status-dot { background: #dc2626; }
-:root.light-mode .biela-modal-panel { box-shadow: 0 18px 50px rgba(23, 23, 23, 0.1); }
+:root.light-mode .biela-modal-panel { box-shadow: 0 10px 28px rgba(23, 23, 23, 0.08); }
 
 @media (max-width: 640px) {
   .moto-card {
@@ -606,4 +606,302 @@
   .biela-modal-year {
     max-width: none;
   }
+}
+
+/* ── Carousel cards ─────────────────────────────────────── */
+.car-moto {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  color: var(--text-main);
+  pointer-events: none;
+}
+
+.car-moto-visual {
+  position: relative;
+  flex: 0 0 148px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background:
+    radial-gradient(80% 70% at 50% 62%, rgba(132, 204, 22, 0.13) 0%, transparent 70%),
+    rgba(128, 128, 128, 0.05);
+}
+
+.car-moto-visual::after {
+  content: '';
+  position: absolute;
+  right: 18%;
+  bottom: 14px;
+  left: 18%;
+  height: 9px;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.18);
+  filter: blur(7px);
+}
+
+.car-moto-image {
+  position: relative;
+  z-index: 1;
+  width: 92%;
+  height: 132px;
+  object-fit: contain;
+  filter: drop-shadow(0 10px 10px rgba(0, 0, 0, 0.2));
+  animation: motoFloat 7s ease-in-out infinite;
+}
+
+.car-moto-placeholder {
+  position: relative;
+  z-index: 1;
+  width: 100px;
+  height: 100px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: rgba(128, 128, 128, 0.08);
+  color: var(--text-muted);
+}
+
+.car-moto-year {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 2;
+  padding: 0.2rem 0.5rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--bg-surface) 86%, transparent);
+  color: var(--text-muted);
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  backdrop-filter: blur(8px);
+}
+
+.car-moto-delete {
+  position: absolute;
+  top: 9px;
+  right: 9px;
+  z-index: 2;
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--border-color);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--bg-surface) 86%, transparent);
+  color: var(--text-muted);
+  cursor: pointer;
+  pointer-events: auto;
+  backdrop-filter: blur(8px);
+}
+
+.car-moto-delete:hover {
+  color: #ef4444;
+  border-color: rgba(239, 68, 68, 0.35);
+}
+
+.car-moto-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding: 0.7rem 0.85rem 0.8rem;
+}
+
+.car-moto-body h3 {
+  margin: 0;
+  padding-right: 0.25rem;
+  overflow: hidden;
+  color: var(--text-main);
+  font-size: 0.94rem;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.car-moto-status {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-width: 0;
+  color: var(--text-muted);
+  font-size: 0.64rem;
+  font-weight: 600;
+}
+
+.car-moto-status span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.car-moto-dot {
+  flex: 0 0 auto;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--text-muted);
+}
+
+.car-moto-status.tone-ok .car-moto-dot { background: #84cc16; }
+.car-moto-status.tone-warn .car-moto-dot { background: #fbbf24; }
+.car-moto-status.tone-danger .car-moto-dot { background: #f87171; }
+
+.car-moto-odo {
+  position: relative;
+  display: flex;
+  align-items: baseline;
+  gap: 0.3rem;
+  margin-top: 0.15rem;
+  padding-right: 1.6rem;
+}
+
+.car-moto-odo-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  color: var(--text-muted);
+  font-size: 0.58rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.car-moto-odo-value {
+  color: var(--text-main);
+  font-size: 1rem;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+
+.car-moto-odo-value small {
+  color: var(--text-muted);
+  font-size: 0.58rem;
+  font-weight: 600;
+}
+
+.car-moto-edit {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  width: 25px;
+  height: 25px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(128, 128, 128, 0.1);
+  color: var(--text-muted);
+  cursor: pointer;
+  pointer-events: auto;
+  transform: translateY(-50%);
+}
+
+.car-moto-edit:hover {
+  color: var(--accent-color);
+}
+
+.car-moto-open {
+  min-height: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  margin-top: auto;
+  padding: 0 0.8rem;
+  border: 1px solid transparent;
+  border-radius: 11px;
+  background: var(--accent-color);
+  color: #080808;
+  font-size: 0.7rem;
+  font-weight: 800;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.car-moto-open:hover {
+  filter: brightness(1.05);
+}
+
+.car-moto[data-front="false"] .car-moto-delete,
+.car-moto[data-front="false"] .car-moto-edit,
+.car-moto[data-front="false"] .car-moto-open {
+  pointer-events: none;
+}
+
+.car-add {
+  position: absolute;
+  inset: 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  padding: 1rem;
+  border: 1.5px dashed color-mix(in srgb, var(--accent-color) 55%, var(--border-color));
+  border-radius: 14px;
+  background: transparent;
+  color: var(--text-main);
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.car-add[data-front="false"] {
+  pointer-events: none;
+}
+
+.car-add:hover {
+  border-color: var(--accent-color);
+  background: color-mix(in srgb, var(--accent-color) 5%, transparent);
+}
+
+.car-add-icon {
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--accent-color) 14%, transparent);
+  color: var(--accent-color);
+}
+
+.car-add strong {
+  font-size: 0.88rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.car-add span:last-child {
+  max-width: 150px;
+  color: var(--text-muted);
+  font-size: 0.66rem;
+  line-height: 1.4;
+  text-align: center;
+}
+
+:root.light-mode .car-moto-visual {
+  background:
+    radial-gradient(80% 70% at 50% 62%, rgba(255, 155, 113, 0.16) 0%, transparent 70%),
+    rgba(23, 23, 23, 0.04);
+}
+
+:root.light-mode .car-moto-visual::after {
+  background: rgba(23, 23, 23, 0.12);
+}
+
+:root.light-mode .car-moto-image {
+  filter: drop-shadow(0 9px 9px rgba(23, 23, 23, 0.13));
+}
+
+:root.light-mode .car-moto-status.tone-ok .car-moto-dot { background: #15803d; }
+:root.light-mode .car-moto-status.tone-warn .car-moto-dot { background: #b45309; }
+:root.light-mode .car-moto-status.tone-danger .car-moto-dot { background: #dc2626; }
+
+@media (prefers-reduced-motion: reduce) {
+  .car-moto-image { animation: none; }
 }

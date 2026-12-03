@@ -67,6 +67,7 @@ export default function ChatBot({ usuario }) {
   const location = useLocation();
   const estadoEmergencia = location.state;
   const [nombreUsuario, setNombreUsuario] = useState('');
+  const [perfilPiloto, setPerfilPiloto] = useState(null);
   const [motoId, setMotoId] = useState(null);
 
   const [mensajes, setMensajes] = useState(() => {
@@ -100,10 +101,22 @@ export default function ChatBot({ usuario }) {
       if (!usuario) return;
       const { data } = await supabase
         .from('perfiles')
-        .select('nombre')
+        .select('nombre, objetivo_principal, tipo_uso, km_semanales_estimados')
         .eq('id', usuario.id)
         .maybeSingle();
-      if (data?.nombre) setNombreUsuario(data.nombre);
+      if (data) {
+        setPerfilPiloto(data);
+        if (data.nombre) {
+          setNombreUsuario(data.nombre);
+          const primerNombre = data.nombre.trim().split(/\s+/)[0] || data.nombre;
+          setMensajes((prev) => {
+            if (prev.length !== 1 || prev[0]?.rol !== 'model') return prev;
+            const textoActual = String(prev[0]?.texto || '');
+            if (!textoActual.startsWith('¡Épale! Soy BujIA')) return prev;
+            return [{ ...prev[0], texto: `Epa ${primerNombre}, ya tengo configurado tu taller. Cuéntame qué le pasa a la nave o mándame una foto y lo revisamos.` }];
+          });
+        }
+      }
     }
     obtenerNombre();
   }, [usuario]);
@@ -131,7 +144,34 @@ export default function ChatBot({ usuario }) {
 
   useEffect(() => {
     async function cargarVehiculo() {
-      if (!usuario || estadoEmergencia?.moto) return;
+      if (!usuario) return;
+
+      const etiquetasUso = {
+        trabajo: 'Trabajo/Delivery',
+        personal: 'Transporte personal/Diario',
+        recreativo: 'Rutas y fines de semana',
+      };
+      const etiquetasObjetivo = {
+        mantenimiento: 'Evitar fallas y controlar aceite',
+        gasolina: 'Medir gasto de gasolina y Km/L',
+        reventa: 'Subir el valor de reventa de la moto',
+        asistencia: 'Ubicar gasolina y auxilio en vía',
+      };
+      const objetivoClave = String(perfilPiloto?.objetivo_principal || '').split(',')[0].trim().toLowerCase();
+      const usoClave = String(perfilPiloto?.tipo_uso || '').trim().toLowerCase();
+      const kmSemanales = Number(perfilPiloto?.km_semanales_estimados) || 0;
+      const nombrePiloto = perfilPiloto?.nombre || nombreUsuario || 'Piloto';
+      const contextoPiloto = perfilPiloto
+        ? `Piloto: ${nombrePiloto}. Uso: ${etiquetasUso[usoClave] || 'No indicado'}${kmSemanales ? ` (~${kmSemanales} km/semana)` : ''}. Prioridad: ${etiquetasObjetivo[objetivoClave] || perfilPiloto?.objetivo_principal || 'Cuidado general'}.`
+        : (nombreUsuario ? `Piloto: ${nombreUsuario}.` : '');
+
+      if (estadoEmergencia?.moto) {
+        const base = contextoDesdeEmergencia(estadoEmergencia);
+        const analisis = contextoDesdeAnalisis(estadoEmergencia?.analisisMotor);
+        setContextoVehiculo([base, analisis, contextoPiloto].filter(Boolean).join(' | '));
+        return;
+      }
+
       const { data, error } = await supabase
         .from('motos')
         .select('*')
@@ -139,6 +179,7 @@ export default function ChatBot({ usuario }) {
 
       if (error) {
         console.error('Error buscando motos en ChatBot:', error.message);
+        if (contextoPiloto) setContextoVehiculo(contextoPiloto);
         return;
       }
 
@@ -147,11 +188,13 @@ export default function ChatBot({ usuario }) {
         const infoMotos = data
           .map((m) => `${m.marca} ${m.modelo} (${m.year}) con ${m.kilometraje} km`)
           .join(', ');
-        setContextoVehiculo(`El usuario maneja los siguientes vehículos: ${infoMotos}.`);
+        setContextoVehiculo([`El usuario maneja los siguientes vehículos: ${infoMotos}.`, contextoPiloto].filter(Boolean).join(' | '));
+      } else if (contextoPiloto) {
+        setContextoVehiculo(contextoPiloto);
       }
     }
     cargarVehiculo();
-  }, [usuario, estadoEmergencia]);
+  }, [usuario, estadoEmergencia, perfilPiloto, nombreUsuario]);
 
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });

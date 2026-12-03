@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { supabase } from '../supabase';
 import { useNavigate } from 'react-router-dom';
-import { ArrowUpRight, Bike, Droplets, Gauge, Navigation, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { ArrowUpRight, Bike, Gauge, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { UploadDropzone } from '../components/UploadDropzone.jsx';
-import TiltCard from '../components/TiltCard.jsx';
+import { Carousel } from '../components/Carousel.jsx';
 import './Garage.css';
 
 function formatearKm(valor) {
@@ -23,68 +23,90 @@ function estadoAceite(moto, servicios) {
   const restante = Number(ultimo?.km_al_momento || 0) + intervalo - Number(moto.kilometraje || 0);
   const km = Math.abs(Math.round(restante));
 
-  if (restante <= 0) return { label: `Cambio vencido · ${km} km de retraso`, tone: 'danger' };
-  if (restante <= 300) return { label: `Cambio próximo · ${km} km restantes`, tone: 'warn' };
-  return { label: `Aceite al día · ${km} km restantes`, tone: 'ok' };
+  if (restante <= 0) return { label: `Cambio vencido · ${km} km`, tone: 'danger' };
+  if (restante <= 300) return { label: `Cambio próximo · ${km} km`, tone: 'warn' };
+  return { label: `Aceite al día · ${km} km`, tone: 'ok' };
 }
 
-function MotoCard({ moto, servicios, onVer, onRodar, onEditarKm, onEliminar }) {
+function MotoCarouselCard({ moto, servicios, onVer, onEditarKm, onEliminar, isFront }) {
   const estado = estadoAceite(moto, servicios);
 
   return (
-    <TiltCard className="gpane moto-card rounded-[2rem]">
-      <button type="button" className="moto-delete" onClick={onEliminar} onPointerDown={(e) => e.stopPropagation()} title="Eliminar vehículo" aria-label="Eliminar vehículo">
-        <Trash2 size={16} />
-      </button>
-
-      <button type="button" className="moto-visual" onClick={onVer} onPointerDown={(e) => e.stopPropagation()} aria-label={`Ver bitácora de ${moto.marca} ${moto.modelo}`}>
+    <div className="car-moto" data-front={isFront}>
+      <div className="car-moto-visual">
         {moto.imagen_url ? (
-          <img src={moto.imagen_url} alt={`${moto.marca} ${moto.modelo}`} className="moto-image h-56 w-full object-contain" />
+          <img src={moto.imagen_url} alt={`${moto.marca} ${moto.modelo}`} className="car-moto-image" />
         ) : (
-          <span className="moto-placeholder">
-            <Bike size={30} strokeWidth={1.6} />
-            <span>Sin foto</span>
+          <span className="car-moto-placeholder">
+            <Bike size={34} strokeWidth={1.6} />
           </span>
         )}
-      </button>
+        <span className="car-moto-year tabular-nums">{moto.year || '—'}</span>
+        <button
+          type="button"
+          className="car-moto-delete"
+          onClick={onEliminar}
+          onPointerDown={(e) => e.stopPropagation()}
+          aria-label="Eliminar vehículo"
+          title="Eliminar vehículo"
+        >
+          <Trash2 size={14} strokeWidth={1.75} />
+        </button>
+      </div>
 
-      <div className="moto-info">
-        <div className="moto-title-row">
-          <h3>{moto.marca} {moto.modelo}</h3>
-          <span className="moto-year tabular-nums">{moto.year || '—'}</span>
-        </div>
+      <div className="car-moto-body">
+        <h3>{moto.marca} {moto.modelo}</h3>
 
-        <div className={`moto-status tone-${estado.tone}`}>
-          <span className="w-2 h-2 rounded-full moto-status-dot" aria-hidden="true" />
+        <div className={`car-moto-status tone-${estado.tone}`}>
+          <span className="car-moto-dot" aria-hidden="true" />
           <span>{estado.label}</span>
         </div>
 
-        <div className="moto-facts">
-          <div className="moto-fact">
-            <div className="moto-fact-label"><Gauge size={14} /> Odómetro</div>
-            <div className="moto-fact-value tabular-nums">
-              {formatearKm(moto.kilometraje)} <small>km</small>
-            </div>
-            <button type="button" className="moto-fact-edit" onClick={onEditarKm} onPointerDown={(e) => e.stopPropagation()} title="Ajustar kilometraje" aria-label="Ajustar kilometraje">
-              <Pencil size={13} />
-            </button>
-          </div>
-          <div className="moto-fact">
-            <div className="moto-fact-label"><Droplets size={14} /> Aceite</div>
-            <div className="moto-fact-value moto-fact-value-text">{moto.tipo_aceite || 'Por definir'}</div>
-          </div>
+        <div className="car-moto-odo">
+          <span className="car-moto-odo-label"><Gauge size={13} strokeWidth={1.75} /> Odómetro</span>
+          <span className="car-moto-odo-value tabular-nums">
+            {formatearKm(moto.kilometraje)} <small>km</small>
+          </span>
+          <button
+            type="button"
+            className="car-moto-edit"
+            onClick={onEditarKm}
+            onPointerDown={(e) => e.stopPropagation()}
+            aria-label="Ajustar kilometraje"
+            title="Ajustar kilometraje"
+          >
+            <Pencil size={13} strokeWidth={1.75} />
+          </button>
         </div>
 
-        <div className="moto-actions">
-          <button type="button" className="moto-rodar" onClick={onRodar} onPointerDown={(e) => e.stopPropagation()} aria-label={`Rodar con ${moto.marca} ${moto.modelo}`}>
-            <Navigation size={15} strokeWidth={2.2} /> Rodar
-          </button>
-          <button type="button" className="moto-open" onClick={onVer} onPointerDown={(e) => e.stopPropagation()}>
-            Ver bitácora <ArrowUpRight size={16} />
-          </button>
-        </div>
+        <button
+          type="button"
+          className="car-moto-open"
+          onClick={onVer}
+          onPointerDown={(e) => e.stopPropagation()}
+        >
+          Ver bitácora <ArrowUpRight size={15} strokeWidth={1.75} />
+        </button>
       </div>
-    </TiltCard>
+    </div>
+  );
+}
+
+function AddVehicleCard({ onAdd, isFront }) {
+  return (
+    <button
+      type="button"
+      className="car-add"
+      data-front={isFront}
+      onClick={onAdd}
+      onPointerDown={(e) => e.stopPropagation()}
+    >
+      <span className="car-add-icon">
+        <Plus size={24} strokeWidth={1.75} />
+      </span>
+      <strong>Añadir vehículo</strong>
+      <span>Suma otra moto a tu garaje</span>
+    </button>
   );
 }
 
@@ -95,6 +117,7 @@ export default function Garage({
   recargar,
   abrirModalAdd = false,
   setAbrirModalAdd,
+  onMotoActivaChange,
 }) {
   const navigate = useNavigate();
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
@@ -108,6 +131,11 @@ export default function Garage({
   const [motoActiva, setMotoActiva] = useState(null);
   const [nuevoKm, setNuevoKm] = useState('');
   const [cargando, setCargando] = useState(false);
+
+  const carouselItems = [
+    ...motos.map((moto) => ({ id: `moto-${moto.id}`, tipo: 'moto', moto })),
+    { id: 'add-vehiculo', tipo: 'add' },
+  ];
 
   const abrirEdicionKm = (moto) => {
     setMotoActiva(moto);
@@ -201,43 +229,32 @@ export default function Garage({
     setCargando(false);
   };
 
+  const manejarCambioActivo = (index) => {
+    const item = carouselItems[index];
+    if (item?.tipo === 'moto') onMotoActivaChange?.(item.moto.id);
+  };
+
   return (
     <section className="garage-root">
-      {motos.length === 0 ? (
-        <div className="gpane moto-empty">
-          <span className="moto-empty-icon"><Bike size={26} strokeWidth={1.6} /></span>
-          <h2>Tu garaje está vacío</h2>
-          <p>Añade tu primera moto para empezar la bitácora.</p>
-          <button type="button" onClick={() => setAbrirModalAdd(true)}>
-            <Plus size={16} /> Añadir moto
-          </button>
-        </div>
-      ) : motos.length === 1 ? (
-        <div className="moto-single max-w-lg mx-auto">
-          <MotoCard
-            moto={motos[0]}
-            servicios={servicios}
-            onVer={() => navigate(`/moto/${motos[0].id}`)}
-            onRodar={() => navigate(`/rodada/${motos[0].id}`)}
-            onEditarKm={() => abrirEdicionKm(motos[0])}
-            onEliminar={() => abrirEliminacion(motos[0])}
-          />
-        </div>
-      ) : (
-        <div className="moto-grid grid grid-cols-1 md:grid-cols-2 gap-10 max-w-4xl mx-auto">
-          {motos.map((moto) => (
-            <MotoCard
-              key={moto.id}
-              moto={moto}
+      <Carousel
+        key={carouselItems.map((item) => item.id).join('|')}
+        items={carouselItems}
+        onActiveChange={manejarCambioActivo}
+        renderCard={(item, { isFront }) => (
+          item.tipo === 'add' ? (
+            <AddVehicleCard isFront={isFront} onAdd={() => setAbrirModalAdd(true)} />
+          ) : (
+            <MotoCarouselCard
+              moto={item.moto}
               servicios={servicios}
-              onVer={() => navigate(`/moto/${moto.id}`)}
-              onRodar={() => navigate(`/rodada/${moto.id}`)}
-              onEditarKm={() => abrirEdicionKm(moto)}
-              onEliminar={() => abrirEliminacion(moto)}
+              isFront={isFront}
+              onVer={() => navigate(`/moto/${item.moto.id}`)}
+              onEditarKm={() => abrirEdicionKm(item.moto)}
+              onEliminar={() => abrirEliminacion(item.moto)}
             />
-          ))}
-        </div>
-      )}
+          )
+        )}
+      />
 
       {abrirModalAdd && (
         <div className="biela-modal-overlay" role="presentation" onMouseDown={(e) => {

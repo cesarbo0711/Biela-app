@@ -28,7 +28,12 @@ export default function Navbar({
   // Integración con React Router
   const navigate = useNavigate();
   const location = useLocation();
-  const active = location.pathname === '/' ? '/dashboard' : location.pathname; // El activo ahora es la ruta actual
+  const rutaActual = location.pathname;
+  const active = rutaActual === '/'
+    ? '/dashboard'
+    : rutaActual === '/mapa-gasolina'
+      ? '/mapa'
+      : rutaActual; // El activo ahora es la ruta actual
 
   const bar = useRef(null);
   const down = useRef(false);

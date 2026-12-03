@@ -32,6 +32,7 @@ function AppContent({ session, isLightMode, toggleTheme }) {
                 <Route path="/moto/:id" element={<MotoDetail />} />
                 <Route path="/rodada/:motoId" element={<TelemetriaRodada />} />
                 <Route path="/mapa" element={<MapaGasolina />} />
+                <Route path="/mapa-gasolina" element={<MapaGasolina />} />
                 <Route path="/chat" element={<ChatBot usuario={session.user} />} />
                 <Route path="/tiendas" element={<Tiendas />} />
                 <Route

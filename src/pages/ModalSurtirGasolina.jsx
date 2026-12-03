@@ -131,7 +131,7 @@ export default function ModalSurtirGasolina({ motoId, userId, kilometrajeMoto = 
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 dark:bg-black/70 backdrop-blur-sm animate-fade-in">
-      <div className="bg-white dark:bg-[#1a1a1a] w-11/12 max-w-md rounded-2xl p-6 border border-neutral-200 dark:border-[#2a2a2a] shadow-2xl relative animate-slide-up">
+      <div className="bg-white dark:bg-[#1a1a1a] w-11/12 max-w-md rounded-2xl p-6 border border-neutral-200 dark:border-[#2a2a2a] shadow-lg relative animate-slide-up">
         
         {/* Botón Cerrar */}
         <button 
@@ -286,7 +286,7 @@ export default function ModalSurtirGasolina({ motoId, userId, kilometrajeMoto = 
           <button 
             type="submit" 
             disabled={cargando}
-            className={`mt-2 w-full p-4 rounded-xl font-bold text-black transition-all ${
+            className={`mt-2 w-full p-4 rounded-xl font-bold text-black transition-colors ${
               cargando 
                 ? 'bg-gray-400 dark:bg-gray-500 cursor-not-allowed' 
                 : 'bg-[#84cc16] hover:bg-[#65a30d] active:scale-95'

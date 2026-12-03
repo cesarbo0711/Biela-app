@@ -1,13 +1,18 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Navigate } from 'react-router-dom';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Navigate, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   Activity,
   ArrowLeft,
   ArrowRight,
+  Bike,
   Bot,
+  Briefcase,
+  Camera,
   Check,
+  CheckCircle2,
   ChevronDown,
+  Compass,
   Eye,
   EyeOff,
   FileText,
@@ -22,8 +27,11 @@ import {
   Menu,
   MessageCircle,
   Moon,
+  Navigation,
   Phone,
+  QrCode,
   RefreshCw,
+  RotateCcw,
   ShieldCheck,
   Sparkles,
   Star,
@@ -35,7 +43,7 @@ import {
 } from 'lucide-react';
 import { supabase } from '../supabase';
 import InstallPWAButton from '../components/InstallPWAButton';
-import { AVATAR_STYLE_DEFAULT, AVATAR_STYLES_SELECTABLE, buildAvatarUrl } from '../utils/avatarStyles';
+import { buildAvatarUrl } from '../utils/avatarStyles';
 import './LandingLobby.css';
 
 const BIELA_LOGO = '/favicon.ico';
@@ -53,7 +61,72 @@ const AVATARS = [
   'https://api.dicebear.com/9.x/glass/svg?seed=Carlos',
 ];
 
-const CIUDADES_RAPIDAS = ['San Juan', 'Caracas', 'Valencia', 'Maracay'];
+const CIUDADES_RAPIDAS = ['San Juan', 'Caracas', 'Valencia', 'Maracay', 'Barquisimeto'];
+
+const MARCAS_RAPIDAS = ['Bera', 'Empire', 'AVA', 'Suzuki', 'Yamaha', 'Toro'];
+
+const AVATAR_STYLES_REGISTRO = [
+  { key: 'notionists', label: 'Ilustrado' },
+  { key: 'micah', label: 'Urbano' },
+  { key: 'glass', label: 'Abstracto' },
+];
+
+const OBJETIVOS_BIELA = [
+  {
+    key: 'mantenimiento',
+    title: 'Controlar aceite y evitar fallas',
+    detail: 'Alertas preventivas y bitácora sin olvidos',
+    icon: Wrench,
+  },
+  {
+    key: 'gasolina',
+    title: 'Medir gasto de gasolina y Km/L',
+    detail: 'Control real en USD y Bolívares BCV',
+    icon: Fuel,
+  },
+  {
+    key: 'reventa',
+    title: 'Subir el valor de reventa de mi moto',
+    detail: 'Pasaporte QR verificable para traspasos',
+    icon: QrCode,
+  },
+  {
+    key: 'asistencia',
+    title: 'Ubicar gasolina y auxilio en vía',
+    detail: 'Radar comunitario y talleres 24/7',
+    icon: Compass,
+  },
+];
+
+const USOS_MOTO = [
+  {
+    key: 'trabajo',
+    title: 'Trabajo / Delivery / Mototaxi',
+    detail: 'Uso intensivo diario',
+    resumen: 'Trabajo / Delivery',
+    icon: Briefcase,
+  },
+  {
+    key: 'personal',
+    title: 'Transporte personal / Diario',
+    detail: 'Casa, universidad u oficina',
+    resumen: 'Transporte personal',
+    icon: Navigation,
+  },
+  {
+    key: 'recreativo',
+    title: 'Rutas y fines de semana',
+    detail: 'Uso recreativo o paseos',
+    resumen: 'Rutas y paseos',
+    icon: Gauge,
+  },
+];
+
+const KM_SEMANALES = [
+  { label: 'Menos de 100 km', value: 80 },
+  { label: '100 – 300 km', value: 200 },
+  { label: 'Más de 300 km', value: 400 },
+];
 
 function crearSemilla() {
   return Math.random().toString(36).substring(2, 10);
@@ -291,6 +364,7 @@ function CertificatePreview() {
 }
 
 function AuthModal({ initialMode, onClose }) {
+  const navigate = useNavigate();
   const [tab, setTab] = useState(initialMode);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -304,12 +378,22 @@ function AuthModal({ initialMode, onClose }) {
   const [recoverError, setRecoverError] = useState('');
   const [recoverInfo, setRecoverInfo] = useState('');
   const [wizardStep, setWizardStep] = useState(1);
+  const [objetivos, setObjetivos] = useState([]);
+  const [usoPrincipal, setUsoPrincipal] = useState('');
+  const [kmSemanales, setKmSemanales] = useState(0);
   const [nombre, setNombre] = useState('');
   const [residencia, setResidencia] = useState('');
   const [telefono, setTelefono] = useState('');
-  const [avatarSeed, setAvatarSeed] = useState(crearSemilla);
-  const [avatarStyle, setAvatarStyle] = useState(AVATAR_STYLE_DEFAULT);
+  const [avatarSeed, setAvatarSeed] = useState('');
+  const [avatarStyle, setAvatarStyle] = useState('notionists');
+  const [avatarFile, setAvatarFile] = useState(null);
+  const [avatarPreviewUrl, setAvatarPreviewUrl] = useState('');
+  const [motoMarca, setMotoMarca] = useState('');
+  const [motoModelo, setMotoModelo] = useState('');
+  const [motoYear, setMotoYear] = useState('');
+  const [motoKilometraje, setMotoKilometraje] = useState('');
   const [confirmacion, setConfirmacion] = useState(null);
+  const avatarInputRef = useRef(null);
 
   useEffect(() => {
     const previousOverflow = document.body.style.overflow;
@@ -334,8 +418,38 @@ function AuthModal({ initialMode, onClose }) {
     }
   };
 
-  const avatarUrl = buildAvatarUrl(avatarStyle, avatarSeed || nombre || 'piloto');
+  const avatarGenerado = buildAvatarUrl(avatarStyle, avatarSeed || nombre || 'biela');
+  const avatarUrl = avatarPreviewUrl || avatarGenerado;
   const fortaleza = password.length >= 10 ? 3 : password.length >= 6 ? 2 : password.length > 0 ? 1 : 0;
+  const tieneMoto = Boolean(motoMarca.trim() && motoModelo.trim());
+  const kilometrajeMoto = Number.parseInt(motoKilometraje, 10) || 0;
+  const usoSeleccionado = USOS_MOTO.find((uso) => uso.key === usoPrincipal);
+  const kmSeleccionado = KM_SEMANALES.find((opcion) => opcion.value === kmSemanales);
+  const IconoUso = usoSeleccionado?.icon;
+
+  useEffect(() => () => {
+    if (avatarPreviewUrl) URL.revokeObjectURL(avatarPreviewUrl);
+  }, [avatarPreviewUrl]);
+
+  const manejarFotoAvatar = (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      setError('Selecciona una imagen válida para tu foto de perfil.');
+      return;
+    }
+    if (avatarPreviewUrl) URL.revokeObjectURL(avatarPreviewUrl);
+    setError('');
+    setAvatarFile(file);
+    setAvatarPreviewUrl(URL.createObjectURL(file));
+  };
+
+  const quitarFotoAvatar = () => {
+    if (avatarPreviewUrl) URL.revokeObjectURL(avatarPreviewUrl);
+    setAvatarFile(null);
+    setAvatarPreviewUrl('');
+  };
 
   const handleLogin = async (event) => {
     event.preventDefault();
@@ -364,14 +478,68 @@ function AuthModal({ initialMode, onClose }) {
     }
   };
 
-  const avanzarPaso = (event) => {
+  const volverPaso = () => {
+    setError('');
+    setWizardStep((paso) => Math.max(1, paso - 1));
+  };
+
+  const alternarObjetivo = (objetivo) => {
+    setError('');
+    setObjetivos((actuales) => (
+      actuales.includes(objetivo)
+        ? actuales.filter((item) => item !== objetivo)
+        : [...actuales, objetivo]
+    ));
+  };
+
+  const avanzarIntencion = (event) => {
+    event.preventDefault();
+    setError('');
+    if (!objetivos.length) {
+      setError('Elige al menos una prioridad para personalizar tu experiencia.');
+      return;
+    }
+    setWizardStep(2);
+  };
+
+  const avanzarRutina = (event) => {
+    event.preventDefault();
+    setError('');
+    if (!usoPrincipal || !kmSemanales) {
+      setError('Completa tu uso principal y kilometraje semanal para continuar.');
+      return;
+    }
+    setWizardStep(3);
+  };
+
+  const avanzarIdentidad = (event) => {
     event.preventDefault();
     setError('');
     if (!nombre.trim()) {
       setError('Escribe tu nombre o apodo para continuar.');
       return;
     }
-    setWizardStep(2);
+    setWizardStep(4);
+  };
+
+  const avanzarMoto = (event) => {
+    event.preventDefault();
+    setError('');
+    const hayDatos = [motoMarca, motoModelo, motoYear, motoKilometraje].some((valor) => String(valor).trim());
+    if (hayDatos && (!motoMarca.trim() || !motoModelo.trim())) {
+      setError('Completa marca y modelo, o toca Omitir este paso.');
+      return;
+    }
+    setWizardStep(5);
+  };
+
+  const omitirMoto = () => {
+    setError('');
+    setMotoMarca('');
+    setMotoModelo('');
+    setMotoYear('');
+    setMotoKilometraje('');
+    setWizardStep(5);
   };
 
   const handleRegister = async (event) => {
@@ -383,9 +551,24 @@ function AuthModal({ initialMode, onClose }) {
     const cleanResidencia = residencia.trim();
     const cleanTelefono = telefono.trim();
     const cleanEmail = email.trim();
+    const cleanMarca = motoMarca.trim();
+    const cleanModelo = motoModelo.trim();
+    const objetivoPrincipal = objetivos.join(',');
+    const yearMoto = Number.parseInt(motoYear, 10) || null;
+    const kmMoto = Number.parseInt(motoKilometraje, 10) || 0;
 
-    if (!cleanNombre) {
+    if (!objetivos.length) {
       setWizardStep(1);
+      setError('Elige al menos una prioridad para personalizar tu experiencia.');
+      return;
+    }
+    if (!usoPrincipal || !kmSemanales) {
+      setWizardStep(2);
+      setError('Completa tu uso principal y kilometraje semanal para continuar.');
+      return;
+    }
+    if (!cleanNombre) {
+      setWizardStep(3);
       setError('Escribe tu nombre o apodo para continuar.');
       return;
     }
@@ -408,9 +591,12 @@ function AuthModal({ initialMode, onClose }) {
             nombre: cleanNombre,
             residencia: cleanResidencia,
             telefono: cleanTelefono,
-            avatar_seed: avatarSeed || cleanNombre,
-            avatar_url: avatarUrl,
-            onboarding_completado: false,
+            avatar_seed: avatarFile ? 'custom' : (avatarSeed || cleanNombre),
+            avatar_url: avatarGenerado,
+            objetivo_principal: objetivoPrincipal,
+            tipo_uso: usoPrincipal,
+            km_semanales_estimados: kmSemanales,
+            onboarding_completado: true,
           },
         },
       });
@@ -418,19 +604,64 @@ function AuthModal({ initialMode, onClose }) {
       if (authError) throw authError;
 
       if (data?.user && data.session) {
+        let avatarUrlFinal = avatarGenerado;
+
+        if (avatarFile) {
+          const ext = (avatarFile.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '') || 'jpg';
+          const rutaAvatar = `${data.user.id}/avatar-${Date.now()}.${ext}`;
+          const { error: uploadError } = await supabase.storage
+            .from('avatars')
+            .upload(rutaAvatar, avatarFile, { upsert: true });
+
+          if (uploadError) {
+            console.error('No se pudo subir la foto de perfil:', uploadError.message);
+          } else {
+            const { data: urlData } = supabase.storage.from('avatars').getPublicUrl(rutaAvatar);
+            avatarUrlFinal = urlData?.publicUrl || avatarGenerado;
+          }
+        }
+
         const { error: perfilError } = await supabase.from('perfiles').upsert({
           id: data.user.id,
           nombre: cleanNombre,
           residencia: cleanResidencia,
           telefono: cleanTelefono,
-          avatar_seed: avatarSeed || cleanNombre,
-          avatar_url: avatarUrl,
-          onboarding_completado: false,
+          avatar_seed: avatarFile ? 'custom' : (avatarSeed || cleanNombre),
+          avatar_url: avatarUrlFinal,
+          objetivo_principal: objetivoPrincipal,
+          tipo_uso: usoPrincipal,
+          km_semanales_estimados: kmSemanales,
+          onboarding_completado: true,
         });
-        if (perfilError) console.error('No se pudo prellenar el perfil:', perfilError.message);
+        if (perfilError) console.error('No se pudo guardar el perfil:', perfilError.message);
+
+        if (cleanMarca && cleanModelo) {
+          const { error: motoError } = await supabase.from('motos').insert({
+            user_id: data.user.id,
+            marca: cleanMarca,
+            modelo: cleanModelo,
+            year: yearMoto,
+            kilometraje: kmMoto,
+          });
+          if (motoError) console.error('No se pudo guardar la moto inicial:', motoError.message);
+        }
+
+        try {
+          localStorage.setItem(`biela_bienvenida_nueva_${data.user.id}`, JSON.stringify({
+            nombre: cleanNombre,
+            objetivo_principal: objetivoPrincipal,
+            tipo_uso: usoPrincipal,
+            km_semanales_estimados: kmSemanales,
+            creadoEn: Date.now(),
+          }));
+        } catch (storageError) {
+          console.error('No se pudo guardar la bienvenida local:', storageError);
+        }
+
+        navigate('/dashboard', { replace: true });
         onClose();
       } else {
-        setConfirmacion({ nombre: cleanNombre, email: cleanEmail });
+        setConfirmacion({ email: cleanEmail });
       }
     } catch (authError) {
       setError(mapAuthError(authError?.message));
@@ -607,42 +838,176 @@ function AuthModal({ initialMode, onClose }) {
           </>
         ) : confirmacion ? (
           <div className="auth-confirm">
-            <span className="auth-confirm-icon"><Mail size={26} /></span>
-            <p>¡Listo, {confirmacion.nombre}! Te enviamos un enlace de confirmación a {confirmacion.email}.</p>
+            <span className="auth-confirm-icon"><CheckCircle2 size={26} /></span>
+            <h3>Revisa tu correo</h3>
+            <p>Enviamos un enlace de confirmación a <strong>{confirmacion.email}</strong>. Ábrelo para activar tu Garaje.</p>
             <button type="button" className="auth-submit" onClick={onClose}>
               Entendido <Check size={18} />
             </button>
           </div>
         ) : (
           <>
-            <div className="auth-wizard-progress">
-              <span className="auth-wizard-label">
-                {wizardStep === 1 ? 'Paso 1 de 2: Tu Perfil de Piloto' : 'Paso 2 de 2: Credenciales de Acceso'}
-              </span>
-              <div className="auth-wizard-track">
-                <span className="auth-wizard-fill" style={{ width: wizardStep === 1 ? '50%' : '100%' }} />
+            <div className="auth-wizard-head">
+              {wizardStep > 1 ? (
+                <button type="button" className="auth-wizard-back" onClick={volverPaso} aria-label="Volver al paso anterior">
+                  <ArrowLeft size={16} />
+                </button>
+              ) : (
+                <span className="auth-wizard-back-spacer" aria-hidden="true" />
+              )}
+              <div className="auth-wizard-progress">
+                <span className="auth-wizard-label tabular-nums">
+                  {String(wizardStep).padStart(2, '0')} / 05
+                </span>
+                <div
+                  className="auth-wizard-track"
+                  role="progressbar"
+                  aria-valuemin="1"
+                  aria-valuemax="5"
+                  aria-valuenow={wizardStep}
+                  aria-label={`Paso ${wizardStep} de 5`}
+                >
+                  {[1, 2, 3, 4, 5].map((paso) => (
+                    <span key={paso} className={`auth-wizard-segment${wizardStep >= paso ? ' is-active' : ''}`} />
+                  ))}
+                </div>
               </div>
             </div>
 
             <AnimatePresence mode="wait" initial={false}>
               {wizardStep === 1 ? (
                 <motion.form
-                  key="wizard-piloto"
+                  key="registro-intencion"
                   className="auth-form auth-wizard-step"
-                  onSubmit={avanzarPaso}
-                  initial={{ opacity: 0, x: -12 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  exit={{ opacity: 0, x: 12 }}
-                  transition={{ duration: 0.22 }}
+                  onSubmit={avanzarIntencion}
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -8 }}
+                  transition={{ duration: 0.2 }}
                 >
+                  <div className="auth-step-header">
+                    <h3>¿Qué buscas lograr con Biela?</h3>
+                    <p>Personalizamos tus alertas y consejos según tu prioridad.</p>
+                  </div>
+
+                  <div className="auth-choice-list">
+                    {OBJETIVOS_BIELA.map(({ key, title, detail, icon: Icon }) => {
+                      const activo = objetivos.includes(key);
+                      return (
+                        <button
+                          key={key}
+                          type="button"
+                          className={`auth-choice-card${activo ? ' is-selected' : ''}`}
+                          onClick={() => alternarObjetivo(key)}
+                          aria-pressed={activo}
+                        >
+                          <span className="auth-choice-icon">
+                            <Icon size={18} strokeWidth={1.75} />
+                          </span>
+                          <span className="auth-choice-copy">
+                            <strong>{title}</strong>
+                            <small>{detail}</small>
+                          </span>
+                          <span className="auth-choice-mark" aria-hidden="true">
+                            {activo && <Check size={13} strokeWidth={1.75} />}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <button type="submit" className="auth-submit" disabled={!objetivos.length}>
+                    Continuar <ArrowRight size={18} strokeWidth={1.75} />
+                  </button>
+                </motion.form>
+              ) : wizardStep === 2 ? (
+                <motion.form
+                  key="registro-rutina"
+                  className="auth-form auth-wizard-step"
+                  onSubmit={avanzarRutina}
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -8 }}
+                  transition={{ duration: 0.2 }}
+                >
+                  <div className="auth-step-header">
+                    <h3>¿Cómo ruedas normalmente?</h3>
+                    <p>Ajustamos el desgaste y los consejos a tu rutina real.</p>
+                  </div>
+
+                  <div className="auth-block">
+                    <span className="auth-block-label">Uso principal de la moto</span>
+                    <div className="auth-choice-list auth-choice-list-compact">
+                      {USOS_MOTO.map(({ key, title, detail, icon: Icon }) => {
+                        const activo = usoPrincipal === key;
+                        return (
+                          <button
+                            key={key}
+                            type="button"
+                            className={`auth-choice-card${activo ? ' is-selected' : ''}`}
+                            onClick={() => setUsoPrincipal(key)}
+                            aria-pressed={activo}
+                          >
+                            <span className="auth-choice-icon">
+                              <Icon size={18} strokeWidth={1.75} />
+                            </span>
+                            <span className="auth-choice-copy">
+                              <strong>{title}</strong>
+                              <small>{detail}</small>
+                            </span>
+                            <span className="auth-choice-mark" aria-hidden="true">
+                              {activo && <Check size={13} strokeWidth={1.75} />}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="auth-block">
+                    <span className="auth-block-label">Kilometraje semanal aproximado</span>
+                    <div className="auth-pill-row" aria-label="Kilometraje semanal aproximado">
+                      {KM_SEMANALES.map(({ label, value }) => (
+                        <button
+                          key={value}
+                          type="button"
+                          className={`auth-pill${kmSemanales === value ? ' is-selected' : ''}`}
+                          onClick={() => setKmSemanales(value)}
+                          aria-pressed={kmSemanales === value}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <button type="submit" className="auth-submit" disabled={!usoPrincipal || !kmSemanales}>
+                    Continuar <ArrowRight size={18} strokeWidth={1.75} />
+                  </button>
+                </motion.form>
+              ) : wizardStep === 3 ? (
+                <motion.form
+                  key="registro-identidad"
+                  className="auth-form auth-wizard-step"
+                  onSubmit={avanzarIdentidad}
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -8 }}
+                  transition={{ duration: 0.2 }}
+                >
+                  <div className="auth-step-header">
+                    <h3>Tu Identidad de Piloto</h3>
+                    <p>Así te verán en tu Garaje y en el radar comunitario.</p>
+                  </div>
+
                   <div className="auth-avatar-selector">
-                    <div className="auth-avatar-preview w-20 h-20 rounded-full">
+                    <div className="auth-avatar-preview">
                       <img src={avatarUrl} alt="Vista previa del piloto" />
                     </div>
                     <div className="auth-avatar-options">
                       <span className="auth-avatar-caption">Elige tu estilo</span>
                       <div className="auth-style-tabs" aria-label="Estilos de avatar">
-                        {AVATAR_STYLES_SELECTABLE.map(({ key, label }) => (
+                        {AVATAR_STYLES_REGISTRO.map(({ key, label }) => (
                           <button
                             key={key}
                             type="button"
@@ -654,17 +1019,38 @@ function AuthModal({ initialMode, onClose }) {
                           </button>
                         ))}
                       </div>
-                      <button
-                        type="button"
-                        className="auth-avatar-refresh"
-                        onClick={() => setAvatarSeed(crearSemilla())}
-                      >
-                        <RefreshCw size={15} /> Cambiar avatar
-                      </button>
+                      <div className="auth-avatar-actions">
+                        <button
+                          type="button"
+                          className="auth-avatar-refresh"
+                          onClick={() => setAvatarSeed(crearSemilla())}
+                        >
+                          <RefreshCw size={15} strokeWidth={1.75} /> Cambiar avatar
+                        </button>
+                        <button
+                          type="button"
+                          className="auth-avatar-upload"
+                          onClick={() => avatarInputRef.current?.click()}
+                        >
+                          <Camera size={15} strokeWidth={1.75} /> Subir foto
+                        </button>
+                        <input
+                          ref={avatarInputRef}
+                          type="file"
+                          accept="image/*"
+                          hidden
+                          onChange={manejarFotoAvatar}
+                        />
+                      </div>
+                      {avatarFile && (
+                        <button type="button" className="auth-avatar-reset" onClick={quitarFotoAvatar}>
+                          <RotateCcw size={14} strokeWidth={1.75} /> Usar avatar ilustrado
+                        </button>
+                      )}
                     </div>
                   </div>
 
-                  <label className="auth-label" htmlFor="auth-nombre">¿Cómo te llamas? (Nombre o Apodo)</label>
+                  <label className="auth-label" htmlFor="auth-nombre">Nombre o Apodo</label>
                   <div className="auth-input-wrap">
                     <User size={18} className="auth-input-icon" />
                     <input
@@ -679,14 +1065,14 @@ function AuthModal({ initialMode, onClose }) {
                     />
                   </div>
 
-                  <label className="auth-label" htmlFor="auth-residencia">Ciudad / Zona (Opcional)</label>
+                  <label className="auth-label" htmlFor="auth-residencia">Ciudad / Zona</label>
                   <div className="auth-input-wrap">
                     <MapPin size={18} className="auth-input-icon" />
                     <input
                       id="auth-residencia"
                       type="text"
                       autoComplete="address-level2"
-                      placeholder="Ej. San Juan de Los Morros"
+                      placeholder="Ej. San Juan de los Morros"
                       value={residencia}
                       onChange={(event) => setResidencia(event.target.value)}
                       className="auth-input"
@@ -706,7 +1092,7 @@ function AuthModal({ initialMode, onClose }) {
                     ))}
                   </div>
 
-                  <label className="auth-label" htmlFor="auth-telefono">WhatsApp / Teléfono (Opcional)</label>
+                  <label className="auth-label" htmlFor="auth-telefono">WhatsApp</label>
                   <div className="auth-input-wrap">
                     <Phone size={18} className="auth-input-icon" />
                     <input
@@ -721,30 +1107,162 @@ function AuthModal({ initialMode, onClose }) {
                     />
                   </div>
 
-                  <button type="submit" className="auth-submit">
-                    Siguiente paso <ArrowRight size={18} />
+                  <button type="submit" className="auth-submit" disabled={!nombre.trim()}>
+                    Continuar <ArrowRight size={18} strokeWidth={1.75} />
                   </button>
+                </motion.form>
+              ) : wizardStep === 4 ? (
+                <motion.form
+                  key="registro-moto"
+                  className="auth-form auth-wizard-step"
+                  onSubmit={avanzarMoto}
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -8 }}
+                  transition={{ duration: 0.2 }}
+                >
+                  <div className="auth-step-header">
+                    <h3>Tu Primera Moto</h3>
+                    <p>Opcional. La usamos para calcular mantenimiento y consumo.</p>
+                  </div>
+
+                  <label className="auth-label" htmlFor="auth-moto-marca">Marca</label>
+                  <div className="auth-input-wrap">
+                    <Bike size={18} className="auth-input-icon" />
+                    <input
+                      id="auth-moto-marca"
+                      type="text"
+                      autoComplete="off"
+                      placeholder="Ej. Bera"
+                      value={motoMarca}
+                      onChange={(event) => setMotoMarca(event.target.value)}
+                      className="auth-input"
+                    />
+                  </div>
+                  <div className="auth-chips auth-chips-compact" aria-label="Marcas rápidas">
+                    {MARCAS_RAPIDAS.map((marca) => (
+                      <button
+                        key={marca}
+                        type="button"
+                        className={`auth-chip${motoMarca === marca ? ' is-active' : ''}`}
+                        onClick={() => setMotoMarca(marca)}
+                        aria-pressed={motoMarca === marca}
+                      >
+                        {marca}
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="auth-moto-grid">
+                    <div className="auth-field">
+                      <label className="auth-label" htmlFor="auth-moto-modelo">Modelo</label>
+                      <div className="auth-input-wrap">
+                        <input
+                          id="auth-moto-modelo"
+                          type="text"
+                          autoComplete="off"
+                          placeholder="Ej. SBR / BWS"
+                          value={motoModelo}
+                          onChange={(event) => setMotoModelo(event.target.value)}
+                          className="auth-input auth-input-plain"
+                        />
+                      </div>
+                    </div>
+                    <div className="auth-field">
+                      <label className="auth-label" htmlFor="auth-moto-year">Año</label>
+                      <div className="auth-input-wrap">
+                        <input
+                          id="auth-moto-year"
+                          type="number"
+                          inputMode="numeric"
+                          min="1950"
+                          max="2100"
+                          placeholder="2025"
+                          value={motoYear}
+                          onChange={(event) => setMotoYear(event.target.value)}
+                          className="auth-input auth-input-plain auth-input-numeric"
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  <label className="auth-label" htmlFor="auth-moto-km">Odómetro actual (KM)</label>
+                  <div className="auth-input-wrap">
+                    <Gauge size={18} className="auth-input-icon" />
+                    <input
+                      id="auth-moto-km"
+                      type="number"
+                      inputMode="numeric"
+                      min="0"
+                      step="1"
+                      placeholder="Ej. 1200"
+                      value={motoKilometraje}
+                      onChange={(event) => setMotoKilometraje(event.target.value)}
+                      className="auth-input auth-input-numeric"
+                    />
+                  </div>
+
+                  <div className="auth-wizard-actions">
+                    <button type="button" className="auth-submit auth-submit-secondary" onClick={omitirMoto}>
+                      Omitir
+                    </button>
+                    <button type="submit" className="auth-submit">
+                      Continuar <ArrowRight size={18} strokeWidth={1.75} />
+                    </button>
+                  </div>
                 </motion.form>
               ) : (
                 <motion.form
-                  key="wizard-credenciales"
+                  key="registro-credenciales"
                   className="auth-form auth-wizard-step"
                   onSubmit={handleRegister}
-                  initial={{ opacity: 0, x: 12 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  exit={{ opacity: 0, x: -12 }}
-                  transition={{ duration: 0.22 }}
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -8 }}
+                  transition={{ duration: 0.2 }}
                 >
-                  <div className="auth-pilot-summary">
-                    <img src={avatarUrl} alt="Avatar del piloto" />
-                    <div className="auth-summary-copy">
-                      <span>Piloto</span>
-                      <strong>{nombre.trim()}</strong>
-                      {residencia.trim() && <small>{residencia.trim()}</small>}
+                  <div className="auth-step-header">
+                    <h3>Activa tu Taller Digital</h3>
+                    <p>Crea tus credenciales y guarda tu Pase de Piloto.</p>
+                  </div>
+
+                  <div className="auth-pass">
+                    <div className="auth-pass-main">
+                      <img src={avatarUrl} alt="Avatar del piloto" className="auth-pass-avatar" />
+                      <div className="auth-pass-copy">
+                        <span className="auth-pass-kicker">Pase de Piloto</span>
+                        <strong>{nombre.trim()}</strong>
+                        {residencia.trim() && (
+                          <small>
+                            <MapPin size={12} strokeWidth={1.75} />
+                            {residencia.trim()}
+                          </small>
+                        )}
+                      </div>
+                      <button type="button" className="auth-summary-edit" onClick={() => setWizardStep(3)}>
+                        <ArrowLeft size={14} strokeWidth={1.75} /> Editar
+                      </button>
                     </div>
-                    <button type="button" className="auth-summary-edit" onClick={() => setWizardStep(1)}>
-                      <ArrowLeft size={14} /> Editar
-                    </button>
+                    <div className="auth-pass-meta">
+                      {usoSeleccionado && IconoUso && (
+                        <span>
+                          <IconoUso size={12} strokeWidth={1.75} />
+                          {usoSeleccionado.resumen}
+                        </span>
+                      )}
+                      {kmSeleccionado && (
+                        <span>
+                          <Gauge size={12} strokeWidth={1.75} />
+                          {kmSeleccionado.label}
+                        </span>
+                      )}
+                      {tieneMoto && (
+                        <span>
+                          <Bike size={12} strokeWidth={1.75} />
+                          {motoMarca.trim()} {motoModelo.trim()} · <span className="tabular-nums">{kilometrajeMoto} km</span>
+                        </span>
+                      )}
+                    </div>
                   </div>
 
                   <label className="auth-label" htmlFor="auth-register-email">Correo electrónico</label>
@@ -802,8 +1320,8 @@ function AuthModal({ initialMode, onClose }) {
                   </div>
 
                   <button type="submit" className="auth-submit" disabled={loading}>
-                    {loading ? <Loader2 size={18} className="auth-spin" /> : <ShieldCheck size={18} />}
-                    {loading ? 'Creando cuenta...' : 'Crear mi cuenta en Biela'}
+                    {loading ? <Loader2 size={18} className="auth-spin" /> : <ShieldCheck size={18} strokeWidth={1.75} />}
+                    {loading ? 'Creando cuenta...' : 'Crear cuenta y entrar al Garaje'}
                   </button>
                 </motion.form>
               )}

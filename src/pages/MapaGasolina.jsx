@@ -514,7 +514,7 @@ export default function MapaGasolina() {
       )}
 
       {mostrarBujia && !modoAgregar && (
-        <div className="absolute bottom-28 left-[4.5rem] ml-2 right-6 z-[2000] rounded-2xl rounded-bl-none border border-[var(--border-color)] bg-[var(--bg-surface)]/95 p-4 shadow-2xl backdrop-blur-md animate-in fade-in zoom-in duration-200">
+        <div className="absolute bottom-28 left-[4.5rem] ml-2 right-6 z-[2000] rounded-2xl rounded-bl-none border border-[var(--border-color)] bg-[var(--bg-surface)]/95 p-4 shadow-lg backdrop-blur-md animate-in fade-in zoom-in duration-200">
           <div className="flex gap-3">
             <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-lime-500/40 bg-lime-500/10 text-lime-600 dark:text-lime-300">
               <Sparkles size={18} />
@@ -543,7 +543,7 @@ export default function MapaGasolina() {
 
       {mostrarFormNuevo && (
         <div className="absolute inset-0 z-[3000] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-sm rounded-2xl border border-[var(--border-color)] bg-[var(--bg-surface)] p-6 text-[var(--text-main)] shadow-2xl">
+          <div className="w-full max-w-sm rounded-2xl border border-[var(--border-color)] bg-[var(--bg-surface)] p-6 text-[var(--text-main)] shadow-lg">
             <div className="mb-4 flex items-center justify-between">
               <h2 className="text-lg font-bold tracking-tight">Nueva estación</h2>
               <button

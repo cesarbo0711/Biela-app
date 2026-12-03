@@ -95,7 +95,7 @@ body.light-mode .biela-map .leaflet-tile-pane,
   background: rgba(18, 18, 18, 0.92) !important;
   color: #f5f5f5 !important;
   border: 1px solid rgba(255, 255, 255, 0.12) !important;
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45) !important;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.28) !important;
   border-radius: 0.5rem !important;
   padding: 0.2rem 0.5rem !important;
   backdrop-filter: blur(12px);
@@ -111,7 +111,7 @@ body.light-mode .biela-map-tooltip,
   background: rgba(255, 255, 255, 0.96) !important;
   color: #171717 !important;
   border-color: rgba(0, 0, 0, 0.1) !important;
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.12) !important;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08) !important;
 }
 
 body.light-mode .leaflet-tooltip-top.biela-map-tooltip::before,
@@ -127,14 +127,14 @@ body.light-mode .leaflet-tooltip-top.biela-map-tooltip::before,
   color: #f5f5f5;
   border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 1.25rem;
-  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.75);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45);
   padding: 0 !important;
 }
 
 .leaflet-popup-tip,
 .biela-dark-popup .leaflet-popup-tip {
   background: rgba(18, 18, 18, 0.92) !important;
-  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.75);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
 }
 
 body.light-mode .leaflet-popup-content-wrapper,
@@ -145,7 +145,7 @@ body.light-mode .biela-dark-popup .leaflet-popup-content-wrapper,
   color: #171717;
   border: 1px solid rgba(0, 0, 0, 0.1);
   border-radius: 1.25rem;
-  box-shadow: 0 15px 35px rgba(0, 0, 0, 0.12);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.08);
 }
 
 body.light-mode .leaflet-popup-tip,
@@ -153,7 +153,7 @@ body.light-mode .leaflet-popup-tip,
 body.light-mode .biela-dark-popup .leaflet-popup-tip,
 :root.light-mode .biela-dark-popup .leaflet-popup-tip {
   background: rgba(255, 255, 255, 0.96) !important;
-  box-shadow: 0 15px 35px rgba(0, 0, 0, 0.12);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.08);
 }
 
 .leaflet-popup-content {
@@ -200,7 +200,7 @@ body.light-mode .leaflet-popup-close-button,
 .biela-navbar {
   background: #111111;
   border: 1px solid rgba(255, 255, 255, 0.05);
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.02);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.02);
 }
 
 .nav-btn-active {
@@ -209,6 +209,65 @@ body.light-mode .leaflet-popup-close-button,
 }
 
 .bujia-glow {
-  background: linear-gradient(135deg, #a3e635, #65a30d);
-  box-shadow: 0 0 20px 5px rgba(132, 204, 22, 0.4);
+  background: #84cc16;
+  box-shadow: 0 0 0 1px rgba(132, 204, 22, 0.35), 0 4px 12px rgba(132, 204, 22, 0.18);
+}
+
+h1,
+h2 {
+  letter-spacing: -0.02em;
+}
+
+.tabular-nums,
+.font-mono,
+.moto-year,
+.history-kms,
+.landing-moto-odometer,
+.landing-finance-values,
+.landing-impact-metrics,
+.landing-health-mini,
+.landing-radar-mini,
+.landing-app-status,
+.landing-root strong,
+.landing-root [class*="value"],
+.landing-root [class*="metric"],
+.landing-root [class*="odometer"],
+.profile-badge,
+input[type="number"] {
+  font-variant-numeric: tabular-nums;
+}
+
+button,
+[role="button"],
+.gdock-item {
+  touch-action: manipulation;
+}
+
+button:not(:disabled) {
+  transition: transform 150ms ease-out, background-color 150ms ease-out, border-color 150ms ease-out, color 150ms ease-out, opacity 150ms ease-out;
+}
+
+button:not(:disabled):active,
+[role="button"]:active {
+  transform: scale(0.98);
+}
+
+button:disabled {
+  cursor: not-allowed;
+}
+
+:where(button, a, input, select, textarea, [role="button"]):focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--accent-color) 65%, transparent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  button:not(:disabled) {
+    transition: none;
+  }
+
+  button:not(:disabled):active,
+  [role="button"]:active {
+    transform: none;
+  }
 }

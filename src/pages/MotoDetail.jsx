@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { AlertTriangle, Check, Copy, Download, Navigation, Route, Share2, X } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, Check, Copy, Download, Fuel, Navigation, Route, Share2, Trash2, Wrench, X } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { supabase } from '../supabase';
 import './MotoDetail.css';
@@ -394,7 +394,7 @@ if (!moto) return <div className="min-h-screen flex items-center justify-center 
               className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-black/10 text-neutral-600 transition-colors hover:border-lime-500 hover:text-lime-700 dark:border-white/10 dark:text-neutral-300 sm:w-auto sm:px-3"
               aria-label="Volver al garaje"
             >
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+              <ArrowLeft size={18} strokeWidth={2.5} />
               <span className="hidden text-xs font-bold sm:inline">Garaje</span>
             </button>
             <h1 className="min-w-0 flex-1 truncate text-center text-sm font-black tracking-tight uppercase text-neutral-900 dark:text-white">
@@ -436,7 +436,7 @@ if (!moto) return <div className="min-h-screen flex items-center justify-center 
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <h2 className="text-[10px] font-extrabold text-neutral-500 uppercase tracking-widest mb-1">Odómetro</h2>
-                  <p className="text-4xl font-black leading-none">{moto.kilometraje.toLocaleString('en-US')} <span className="text-sm text-lime-600 dark:text-lime-500">KM</span></p>
+                  <p className="text-4xl font-black leading-none tabular-nums">{moto.kilometraje.toLocaleString('en-US')} <span className="text-sm text-lime-600 dark:text-lime-500">KM</span></p>
                 </div>
                 <span
                   title={tasaBcvEsFallback ? 'Tasa de referencia usada porque no se pudo consultar la API' : 'Tasa de cambio de referencia consultada automáticamente'}
@@ -456,7 +456,7 @@ if (!moto) return <div className="min-h-screen flex items-center justify-center 
                   </span>
                   <strong
                     title={finanzas.rendimientoListo ? 'Promedio real calculado entre tanqueos' : 'Registra al menos dos tanqueos con kilometraje ascendente'}
-                    className="mt-1.5 block text-lg font-black leading-tight text-neutral-900 dark:text-white"
+                    className="mt-1.5 block text-lg font-black leading-tight text-neutral-900 dark:text-white tabular-nums"
                   >
                     {finanzas.rendimientoListo ? `${finanzas.rendimiento.toFixed(1)} Km/L` : 'Calculando...'}
                   </strong>
@@ -467,19 +467,19 @@ if (!moto) return <div className="min-h-screen flex items-center justify-center 
 
                 <div className="rounded-xl border border-neutral-200/80 bg-white/80 p-3 shadow-sm backdrop-blur-md dark:border-white/10 dark:bg-neutral-900/80">
                   <span className="block text-[9px] font-extrabold uppercase tracking-wider text-neutral-500 dark:text-neutral-400">Gasto Mes Actual</span>
-                  <strong className="mt-1.5 block text-lg font-black leading-tight text-orange-600 dark:text-lime-400">{formatearUsd(finanzas.gastoMes)}</strong>
+                  <strong className="mt-1.5 block text-lg font-black leading-tight text-orange-600 tabular-nums dark:text-lime-400">{formatearUsd(finanzas.gastoMes)}</strong>
                   <span className="mt-1 block text-[9px] leading-tight text-neutral-500 dark:text-neutral-500">Bs. {formatearBs(finanzas.gastoMes, tasaBcv)}</span>
                 </div>
 
                 <div className="rounded-xl border border-neutral-200/80 bg-white/80 p-3 shadow-sm backdrop-blur-md dark:border-white/10 dark:bg-neutral-900/80">
                   <span className="block text-[9px] font-extrabold uppercase tracking-wider text-neutral-500 dark:text-neutral-400">Gasto Histórico Gasolina</span>
-                  <strong className="mt-1.5 block text-lg font-black leading-tight text-neutral-900 dark:text-white">{formatearUsd(finanzas.gastoHistorico)}</strong>
+                  <strong className="mt-1.5 block text-lg font-black leading-tight text-neutral-900 tabular-nums dark:text-white">{formatearUsd(finanzas.gastoHistorico)}</strong>
                   <span className="mt-1 block text-[9px] leading-tight text-neutral-500 dark:text-neutral-500">Acumulado</span>
                 </div>
 
                 <div className="rounded-xl border border-neutral-200/80 bg-white/80 p-3 shadow-sm backdrop-blur-md dark:border-white/10 dark:bg-neutral-900/80">
                   <span className="block text-[9px] font-extrabold uppercase tracking-wider text-neutral-500 dark:text-neutral-400">Costo por Km</span>
-                  <strong className="mt-1.5 block text-lg font-black leading-tight text-neutral-900 dark:text-white">
+                  <strong className="mt-1.5 block text-lg font-black leading-tight text-neutral-900 tabular-nums dark:text-white">
                     {finanzas.costoPorKm !== null ? `$${finanzas.costoPorKm.toFixed(3)} / km` : '— / km'}
                   </strong>
                   <span className="mt-1 block text-[9px] leading-tight text-neutral-500 dark:text-neutral-500">
@@ -545,17 +545,18 @@ if (!moto) return <div className="min-h-screen flex items-center justify-center 
             ) : (
               <div className="flex overflow-x-auto gap-4 pb-4 scrollbar-hide snap-x">
                 {[...historialGasolina].reverse().map((gas) => (
-                  <div key={gas.id} className="min-w-[220px] bg-white dark:bg-[#1a1a1a] border border-neutral-200 dark:border-white/5 rounded-2xl p-4 shadow-md dark:shadow-xl snap-start relative group">
+                  <div key={gas.id} className="min-w-[220px] bg-white dark:bg-[#1a1a1a] border border-neutral-200 dark:border-white/5 rounded-2xl p-4 shadow-sm dark:shadow-md snap-start relative group">
                     <div className="flex justify-between items-end mb-3 pr-6 border-b border-black/5 dark:border-white/5 pb-3">
-                       <span className="font-black text-2xl">{gas.litros} <span className="text-xs text-neutral-500">L</span></span>
-                       <span className="text-lime-600 dark:text-lime-400 font-black text-lg">${gas.precio_dolares}</span>
+                       <span className="font-black text-2xl tabular-nums">{gas.litros} <span className="text-xs text-neutral-500">L</span></span>
+                       <span className="text-lime-600 dark:text-lime-400 font-black text-lg tabular-nums">${gas.precio_dolares}</span>
                     </div>
                     
                     <button 
-                      className="absolute top-3 right-3 text-neutral-400 hover:text-red-500 bg-neutral-100 dark:bg-black/40 hover:bg-red-50 dark:hover:bg-red-500/20 p-2 rounded-full transition-all"
+                      className="absolute top-3 right-3 text-neutral-400 hover:text-red-500 bg-neutral-100 dark:bg-black/40 hover:bg-red-50 dark:hover:bg-red-500/20 p-2 rounded-full transition-colors"
                       onClick={() => { setGasolinaAEliminar(gas); setIsDeleteModalOpen(true); }}
+                      aria-label="Eliminar registro de gasolina"
                     >
-                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+                      <Trash2 size={14} strokeWidth={2.2} />
                     </button>
 
                     <div className="text-xs text-neutral-600 dark:text-neutral-400 font-semibold flex flex-col gap-1.5">
@@ -638,7 +639,7 @@ if (!moto) return <div className="min-h-screen flex items-center justify-center 
 
                   return (
                     <div key={item.id} className="history-card">
-                      <div className="history-icon">🔧</div>
+                      <div className="history-icon"><Wrench size={18} strokeWidth={2.2} /></div>
                       
                       <div className="history-info">
                         <h3>{item.catalogo_servicios?.nombre || 'Mantenimiento General'}</h3>
@@ -662,7 +663,7 @@ if (!moto) return <div className="min-h-screen flex items-center justify-center 
                         onClick={() => { setServicioAEliminar(item); setIsDeleteModalOpen(true); }}
                         title="Eliminar registro"
                       >
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+                        <Trash2 size={16} strokeWidth={2.2} />
                       </button>
                     </div>
                   );
@@ -680,12 +681,10 @@ if (!moto) return <div className="min-h-screen flex items-center justify-center 
       {/* BOTÓN FLOTANTE SURTIR GASOLINA */}
       <button 
         onClick={() => setMostrarModalGasolina(true)}
-        className="no-print fixed bottom-24 right-6 bg-gradient-to-r from-lime-400 to-lime-600 p-4 rounded-full shadow-[0_5px_20px_rgba(132,204,22,0.4)] hover:scale-105 active:scale-95 transition-transform z-[6000] flex items-center justify-center text-black"
+        className="no-print fixed bottom-24 right-6 bg-lime-500 p-4 rounded-full shadow-md hover:scale-105 active:scale-95 z-[6000] flex items-center justify-center text-black"
         title="Surtir Gasolina"
       >
-        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M3 22h12"></path><path d="M4 9h10"></path><path d="M14 22V4a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v18"></path><path d="M14 13h2a2 2 0 0 1 2 2v2a2 2 0 0 0 2 2h0a2 2 0 0 0 2-2V9.83a2 2 0 0 0-.59-1.42L18 5"></path>
-        </svg>
+        <Fuel size={26} strokeWidth={2.2} />
       </button>
 
       {/* MODAL: GASOLINA */}
@@ -702,7 +701,7 @@ if (!moto) return <div className="min-h-screen flex items-center justify-center 
       {/* MODAL: NUEVO SERVICIO */}
       {isModalOpen && (
         <div className="no-print fixed inset-0 z-[99999] bg-black/60 backdrop-blur-md flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-gradient-to-b dark:from-[#1a1a1a] dark:to-[#0a0a0a] border border-neutral-200 dark:border-white/10 w-full max-w-sm rounded-[2rem] p-8 shadow-2xl">
+          <div className="bg-white dark:bg-[#111] border border-neutral-200 dark:border-white/10 w-full max-w-sm rounded-[2rem] p-8 shadow-lg">
             <div className="text-center mb-6">
               <h2 className="text-2xl font-black text-neutral-900 dark:text-white">Servicio</h2>
               <p className="text-sm text-neutral-500 dark:text-neutral-400 mt-1">Registra un nuevo mantenimiento.</p>
@@ -754,8 +753,8 @@ if (!moto) return <div className="min-h-screen flex items-center justify-center 
               </div>
 
               <div className="flex gap-3 mt-4">
-                <button type="button" className="flex-1 bg-neutral-200 dark:bg-white/5 hover:bg-neutral-300 dark:hover:bg-white/10 text-neutral-800 dark:text-white font-bold py-3.5 rounded-xl transition-all" onClick={() => setIsModalOpen(false)}>Cancelar</button>
-                <button type="submit" className="flex-1 bg-lime-500 hover:bg-lime-400 text-black font-extrabold py-3.5 rounded-xl transition-all shadow-[0_5px_15px_rgba(132,204,22,0.2)]" disabled={cargando}>{cargando ? 'Guardando...' : 'Registrar'}</button>
+                <button type="button" className="flex-1 bg-neutral-200 dark:bg-white/5 hover:bg-neutral-300 dark:hover:bg-white/10 text-neutral-800 dark:text-white font-bold py-3.5 rounded-xl transition-colors" onClick={() => setIsModalOpen(false)}>Cancelar</button>
+                <button type="submit" className="flex-1 bg-lime-500 hover:bg-lime-400 text-black font-extrabold py-3.5 rounded-xl transition-colors" disabled={cargando}>{cargando ? 'Guardando...' : 'Registrar'}</button>
               </div>
             </form>
           </div>
@@ -765,9 +764,9 @@ if (!moto) return <div className="min-h-screen flex items-center justify-center 
       {/* MODAL: CONFIRMAR ELIMINACIÓN */}
       {isDeleteModalOpen && (
         <div className="no-print fixed inset-0 z-[99999] bg-black/60 backdrop-blur-md flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-[#111] border border-red-500/20 w-full max-w-xs rounded-3xl p-6 shadow-2xl text-center">
+          <div className="bg-white dark:bg-[#111] border border-red-500/20 w-full max-w-xs rounded-3xl p-6 shadow-lg text-center">
             <div className="w-16 h-16 bg-red-50 dark:bg-red-500/10 rounded-full flex items-center justify-center mx-auto mb-4 border border-red-100 dark:border-red-500/20 text-red-500">
-              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+              <Trash2 size={28} strokeWidth={2.2} />
             </div>
             <h2 className="text-xl font-black text-neutral-900 dark:text-white mb-2">¿Borrar registro?</h2>
             <p className="text-xs text-neutral-500 dark:text-neutral-400 mb-6">Esta acción es irreversible.</p>
@@ -781,7 +780,7 @@ if (!moto) return <div className="min-h-screen flex items-center justify-center 
               </button>
               <button 
                 type="button" 
-                className="flex-1 bg-red-600 text-white font-extrabold py-3 rounded-xl shadow-[0_5px_15px_rgba(220,38,38,0.3)] hover:bg-red-500 transition-colors" 
+                className="flex-1 bg-red-600 text-white font-extrabold py-3 rounded-xl hover:bg-red-500 transition-colors" 
                 onClick={() => { if (servicioAEliminar) borrarMantenimiento(); if (gasolinaAEliminar) borrarGasolina(); }} 
                 disabled={cargando}
               >
@@ -799,7 +798,7 @@ if (!moto) return <div className="min-h-screen flex items-center justify-center 
             if (e.target === e.currentTarget) setMostrarModalQr(false);
           }}
         >
-          <div className="relative w-full max-w-sm rounded-[2rem] border border-neutral-200 bg-white p-6 shadow-2xl dark:border-white/10 dark:bg-[#121212]">
+          <div className="relative w-full max-w-sm rounded-[2rem] border border-neutral-200 bg-white p-6 shadow-lg dark:border-white/10 dark:bg-[#121212]">
             <button
               type="button"
               onClick={() => setMostrarModalQr(false)}
@@ -884,7 +883,7 @@ if (!moto) return <div className="min-h-screen flex items-center justify-center 
             if (evento.target === evento.currentTarget) setRodadaSeleccionada(null);
           }}
         >
-          <div className="relative w-full max-w-lg rounded-[2rem] border border-neutral-200 bg-[var(--bg-base)] p-5 shadow-2xl dark:border-white/10">
+          <div className="relative w-full max-w-lg rounded-[2rem] border border-neutral-200 bg-[var(--bg-base)] p-5 shadow-lg dark:border-white/10">
             <button
               type="button"
               onClick={() => setRodadaSeleccionada(null)}
