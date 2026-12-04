@@ -15,6 +15,7 @@ import Garage from './Garage';
 import AppWalkthrough from '../components/AppWalkthrough';
 import BienvenidaPiloto from '../components/BienvenidaPiloto';
 import { GarageSkeleton } from '../components/BielaSkeletons.jsx';
+import { OFFLINE_SYNC_EVENT, getLocalCache, saveLocalCache } from '../utils/offlineStore';
 import './Dashboard.css';
 
 function formatearKm(valor) {
@@ -113,6 +114,26 @@ export default function Dashboard({ usuario }) {
 
     setCargandoDatos(true);
     try {
+      const cacheMotos = await getLocalCache(`motos_${usuario.id}`, []);
+      const cacheServicios = await getLocalCache(`servicios_${usuario.id}`, []);
+      const cacheEstaciones = await getLocalCache('estaciones_servicio', []);
+      if (Array.isArray(cacheMotos) && cacheMotos.length > 0) {
+        setMotos(cacheMotos);
+        setMotoActivaId((actual) => (
+          cacheMotos.some((moto) => moto.id === actual) ? actual : cacheMotos[0]?.id || null
+        ));
+      }
+      if (Array.isArray(cacheServicios)) setServicios(cacheServicios);
+      if (Array.isArray(cacheEstaciones)) setEstaciones(cacheEstaciones.slice(0, 3));
+      if ((cacheMotos || []).length > 0 || (cacheEstaciones || []).length > 0) {
+        setCargandoDatos(false);
+      }
+
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        setCargandoDatos(false);
+        return;
+      }
+
       const [motosRes, estacionesRes] = await Promise.all([
         supabase
           .from('motos')
@@ -128,13 +149,17 @@ export default function Dashboard({ usuario }) {
       if (motosRes.error) throw motosRes.error;
       const listaMotos = motosRes.data || [];
       setMotos(listaMotos);
-      setEstaciones(estacionesRes.error ? [] : estacionesRes.data || []);
+      const listaEstaciones = estacionesRes.error ? (Array.isArray(cacheEstaciones) ? cacheEstaciones.slice(0, 3) : []) : (estacionesRes.data || []);
+      setEstaciones(listaEstaciones);
       setMotoActivaId((actual) => (
         listaMotos.some((moto) => moto.id === actual) ? actual : listaMotos[0]?.id || null
       ));
+      await saveLocalCache(`motos_${usuario.id}`, listaMotos);
+      if (!estacionesRes.error) await saveLocalCache('estaciones_servicio', estacionesRes.data || []);
 
       if (listaMotos.length === 0) {
         setServicios([]);
+        await saveLocalCache(`servicios_${usuario.id}`, []);
         return;
       }
 
@@ -146,7 +171,9 @@ export default function Dashboard({ usuario }) {
         .order('fecha_servicio', { ascending: false });
 
       if (serviciosError) throw serviciosError;
-      setServicios(serviciosData || []);
+      const listaServicios = serviciosData || [];
+      setServicios(listaServicios);
+      await saveLocalCache(`servicios_${usuario.id}`, listaServicios);
     } catch (err) {
       console.error('Error cargando el garaje:', err);
     } finally {
@@ -156,6 +183,13 @@ export default function Dashboard({ usuario }) {
 
   useEffect(() => {
     Promise.resolve().then(cargarDatos);
+    const recargar = () => cargarDatos();
+    window.addEventListener(OFFLINE_SYNC_EVENT, recargar);
+    window.addEventListener('online', recargar);
+    return () => {
+      window.removeEventListener(OFFLINE_SYNC_EVENT, recargar);
+      window.removeEventListener('online', recargar);
+    };
   }, [cargarDatos]);
 
   const finalizarTour = async () => {

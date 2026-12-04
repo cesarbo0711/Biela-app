@@ -1,0 +1,267 @@
+/* ══ Seek ═════════════════════════════════════════════════
+   Everything here is the object's own geometry. The width is
+   written by the component every frame, so the stylesheet is
+   only responsible for what does not change: the shape, the
+   lens, and how the contents ride the opening.
+
+   The frame is a separate thing — the room the card leaves
+   around the component — and it lives on the page, not here.
+   That distinction is why resizing the button on a phone was
+   a page change rather than a component change. */
+
+/* Biela token bridge. The block was written against Bencho's
+   bench variables; these aliases let it sit on Biela's glass
+   surfaces without editing every rule below. */
+.sek {
+  --pane: var(--bg-surface);
+  --pane-edge: var(--border-color);
+  --pane-lift: var(--bg-base);
+  --ink: var(--text-main);
+  --ink2: var(--text-secondary, var(--text-muted));
+  --ink3: var(--text-muted);
+  --g-bright: 1;
+  --g-blur: 14px;
+  --g-sat: 160%;
+  --font-ui: inherit;
+
+  /* height and closed width are the same number, by
+     definition, and both come from the component */
+  display: inline-grid;
+  place-items: center;
+  width: var(--w);
+  height: var(--shut);
+  /* the whole object moves as one; see the magnet note in the
+     component for why this is a few pixels and not a follow */
+  transform: translate3d(var(--lx, 0), var(--ly, 0), 0);
+  will-change: width, transform;
+}
+
+.dark .sek {
+  --pane: var(--bg-surface);
+  --pane-edge: var(--border-color);
+  --pane-lift: var(--bg-base);
+  --ink: var(--text-main);
+  --ink2: var(--text-secondary, var(--text-muted));
+  --ink3: var(--text-muted);
+  --g-bright: 1;
+}
+
+/* ── the skin ────────────────────────────────────────────
+   The visible box. Its size is the spring's output, not a
+   transition, so nothing here may animate width or height or
+   the two would fight.
+
+   A LIGHTER HAIRLINE THAN THE BENCH'S, and the difference is
+   the whole point. Every other pane on the bench is a card you
+   read; this is an object on top of a card you read, and at
+   full strength its edge drew a second card's edge inside the
+   first. The first version used the pane's own gradient with
+   a 0.07 border and it disappeared.
+
+   So: one hairline, caught from above, and no cast shadow.
+   The object should read as sitting ON the surface rather
+   than floating over it. */
+.sek-skin {
+  position: relative;
+  width: var(--w);
+  height: var(--shut);
+  border-radius: var(--sek-r);
+  overflow: hidden;
+  background: var(--pane);
+  -webkit-backdrop-filter: blur(var(--g-blur)) saturate(var(--g-sat));
+  backdrop-filter: blur(var(--g-blur)) saturate(var(--g-sat));
+  /* the border is drawn by ::before — a real 1px box that
+     can carry the highlight without the whole skin needing a
+     background image */
+  transform: translate3d(0, 0, 0);
+}
+
+.sek-skin::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  border: 1px solid var(--pane-edge);
+  /* the top edge catches the light; the rest is the same
+     weight, which is what stops it reading as a gradient
+     border */
+  background: linear-gradient(
+    180deg,
+    rgb(255 255 255 / calc(0.055 * var(--g-bright))) 0%,
+    transparent 38%
+  );
+  pointer-events: none;
+  z-index: 3;
+}
+
+/* the hairline is slightly warmer in the light theme, where a
+   neutral white line reads as a seam rather than a highlight */
+:root:not(.dark) .sek-skin {
+  background: var(--pane);
+}
+
+:root:not(.dark) .sek-skin::before {
+  background: linear-gradient(
+    180deg,
+    rgb(0 0 0 / 0.035) 0%,
+    transparent 42%
+  );
+}
+
+/* the frame is not a visual, but it has to exist so the
+   component can be measured without its lean. It is the
+   component's own box, so it must not carry the transform. */
+
+/* ── the lens ────────────────────────────────────────────
+   Fixed relative to the SKIN and never animated on its own.
+   At the closed width INSET centres it; at the open width the
+   same number is the field's left padding. That is why it
+   does not need to move.
+
+   Its colour is --ink2 rather than --ink, so the lens is a
+   mark rather than a heading. The stroke thickens by 0.15
+   while a burst is being typed — the smallest change that is
+   still visible on a 20px glyph. */
+.sek-lens {
+  position: absolute;
+  left: var(--inset);
+  top: 50%;
+  width: var(--lens);
+  height: var(--lens);
+  margin-top: calc(var(--lens) / -2);
+  fill: none;
+  stroke: var(--ink2);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+  transition: stroke-width 140ms ease, stroke 140ms ease;
+}
+
+.sek[data-busy="true"] .sek-lens {
+  stroke: var(--ink);
+  stroke-width: 2.15;
+}
+
+/* ── the field ───────────────────────────────────────────
+   Inset by exactly the lens's right edge, which is why the
+   open field's padding-left is --inset + --lens and not a
+   separate number to keep in sync.
+
+   The text arrives in the last third of the opening, keyed on
+   --say, so it does not draw through a 4px-wide gap. */
+.sek-field {
+  position: absolute;
+  left: 0;
+  right: 14px;
+  top: 0;
+  bottom: 0;
+  padding: 0 0 0 calc(var(--inset) + var(--lens));
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--font-ui);
+  font-size: 16px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  line-height: 1;
+  opacity: var(--say);
+  pointer-events: none;
+  z-index: 2;
+}
+
+.sek[data-open="true"] .sek-field {
+  pointer-events: auto;
+}
+
+.sek[data-filled="true"] .sek-field {
+  right: 42px;
+}
+
+.sek-field::placeholder {
+  color: var(--ink3);
+  opacity: 1;
+}
+
+/* the caret arrives with the text rather than before it */
+.sek-field {
+  caret-color: var(--ink2);
+}
+
+/* ── the way in ──────────────────────────────────────────
+   Fills the closed object. Gone the moment the field opens,
+   because a target over an open field swallows the click that
+   places the caret. */
+.sek-hit {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+  z-index: 3;
+}
+
+.sek-hit:focus-visible {
+  outline: 2px solid var(--ink2);
+  outline-offset: -3px;
+  border-radius: inherit;
+}
+
+/* ── the clear mark ──────────────────────────────────────
+   Only exists while there is something to clear. It sits in
+   the field's right gutter so it never covers the caret or the
+   text, and pointerdown is prevented in the component so the
+   field does not blur before the click lands. */
+.sek-clear {
+  position: absolute;
+  right: 9px;
+  top: 50%;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin-top: -12px;
+  border: 0;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--ink3) 18%, transparent);
+  color: var(--ink2);
+  cursor: pointer;
+  opacity: 0.9;
+  transition: background 140ms ease, color 140ms ease, opacity 140ms ease;
+  z-index: 4;
+}
+
+.sek-clear:hover {
+  background: color-mix(in srgb, var(--ink3) 28%, transparent);
+  color: var(--ink);
+  opacity: 1;
+}
+
+.sek-clear:focus-visible {
+  outline: 2px solid var(--ink2);
+  outline-offset: 2px;
+}
+
+/* ── the press ───────────────────────────────────────────
+   A compression before the expansion. Small — 0.96 is felt
+   and not seen as a scale animation. */
+.sek[data-press="true"] .sek-skin {
+  transform: scale(0.96);
+}
+
+.sek-skin {
+  transition: transform 90ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sek,
+  .sek-skin,
+  .sek-lens,
+  .sek-field,
+  .sek-clear {
+    transition: none;
+  }
+}

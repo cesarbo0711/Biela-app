@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { ArrowUpRight, Bike, Gauge, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { UploadDropzone } from '../components/UploadDropzone.jsx';
 import { Carousel } from '../components/Carousel.jsx';
+import { enqueueOfflineMutation, esErrorDeRed, getLocalCache, saveLocalCache } from '../utils/offlineStore';
 import './Garage.css';
 
 function formatearKm(valor) {
@@ -203,17 +204,63 @@ export default function Garage({
   const actualizarKm = async (e) => {
     e.preventDefault();
     setCargando(true);
-    const { error } = await supabase
-      .from('motos')
-      .update({ kilometraje: parseInt(nuevoKm) })
-      .eq('id', motoActiva.id);
+    const kilometrajeActualizado = parseInt(nuevoKm) || 0;
 
-    if (error) alert('Error: ' + error.message);
-    else {
+    try {
+      const sinConexion = typeof navigator !== 'undefined' && navigator.onLine === false;
+      let error = null;
+
+      if (!sinConexion) {
+        const resultado = await supabase
+          .from('motos')
+          .update({ kilometraje: kilometrajeActualizado })
+          .eq('id', motoActiva.id);
+        error = resultado.error;
+      }
+
+      if (sinConexion || esErrorDeRed(error)) {
+        await enqueueOfflineMutation({
+          table: 'motos',
+          action: 'update',
+          payload: { kilometraje: kilometrajeActualizado },
+          matchFilter: { id: motoActiva.id },
+        });
+
+        if (usuario?.id) {
+          const cacheMotos = await getLocalCache(`motos_${usuario.id}`, []);
+          const motosActualizadas = Array.isArray(cacheMotos)
+            ? cacheMotos.map((moto) => (
+              moto.id === motoActiva.id ? { ...moto, kilometraje: kilometrajeActualizado } : moto
+            ))
+            : cacheMotos;
+          await saveLocalCache(`motos_${usuario.id}`, motosActualizadas);
+        }
+
+        setIsKmModalOpen(false);
+        alert('Guardado localmente. Se sincronizará al recuperar señal.');
+        await recargar();
+        return;
+      }
+
+      if (error) throw error;
+
+      if (usuario?.id) {
+        const cacheMotos = await getLocalCache(`motos_${usuario.id}`, []);
+        const motosActualizadas = Array.isArray(cacheMotos)
+          ? cacheMotos.map((moto) => (
+            moto.id === motoActiva.id ? { ...moto, kilometraje: kilometrajeActualizado } : moto
+          ))
+          : cacheMotos;
+        await saveLocalCache(`motos_${usuario.id}`, motosActualizadas);
+      }
+
       setIsKmModalOpen(false);
       await recargar();
+    } catch (err) {
+      alert('Error: ' + (err?.message || 'No se pudo actualizar el kilometraje.'));
+    } finally {
+      setCargando(false);
     }
-    setCargando(false);
   };
 
   const confirmarEliminacion = async () => {

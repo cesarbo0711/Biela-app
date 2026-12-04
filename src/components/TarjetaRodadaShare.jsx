@@ -13,7 +13,12 @@ import {
 import { supabase } from '../supabase';
 import SlideToConfirm from './SlideToConfirm';
 import LiquidToggle from './LiquidToggle';
-import { encolarRodadaPendiente, esErrorDeRed } from '../utils/offlineRodadasQueue';
+import { enqueueOfflineMutation, esErrorDeRed, getLocalCache, saveLocalCache } from '../utils/offlineStore';
+
+function crearLocalId() {
+  if (globalThis.crypto?.randomUUID) return globalThis.crypto.randomUUID();
+  return `rodada-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+}
 
 function formatearDuracion(segundos) {
   const total = Math.max(0, Math.round(Number(segundos) || 0));
@@ -120,8 +125,8 @@ export default function TarjetaRodadaShare({
     setError('');
 
     let kilometrajeActualizado = null;
-    let odometroAplicado = false;
     const datosRodada = {
+      id: rodada?.id || crearLocalId(),
       moto_id: moto?.id,
       distancia_km: Number(distancia.toFixed(2)),
       duracion_segundos: Math.round(duracion),
@@ -135,47 +140,82 @@ export default function TarjetaRodadaShare({
     try {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) throw new Error('Necesitas iniciar sesión para guardar la rodada.');
+      datosRodada.user_id = user.id;
 
-      if (sumarOdometro) {
-        const { data: motoActual, error: errorMoto } = await supabase
-          .from('motos')
-          .select('kilometraje')
-          .eq('id', moto?.id)
-          .single();
-        if (errorMoto) throw errorMoto;
+      const sinConexion = typeof navigator !== 'undefined' && navigator.onLine === false;
+      let errorInsert = null;
+      let odometroAplicado = false;
 
-        kilometrajeActualizado = Math.max(0, Number(motoActual?.kilometraje) || 0) + Math.round(distancia);
-        const { error: errorUpdate } = await supabase
-          .from('motos')
-          .update({ kilometraje: kilometrajeActualizado })
-          .eq('id', moto?.id);
-        if (errorUpdate) throw errorUpdate;
-        odometroAplicado = true;
+      if (!sinConexion) {
+        if (sumarOdometro) {
+          const { data: motoActual, error: errorMoto } = await supabase
+            .from('motos')
+            .select('kilometraje')
+            .eq('id', moto?.id)
+            .single();
+          if (errorMoto) throw errorMoto;
+
+          kilometrajeActualizado = Math.max(0, Number(motoActual?.kilometraje) || 0) + Math.round(distancia);
+          const { error: errorUpdate } = await supabase
+            .from('motos')
+            .update({ kilometraje: kilometrajeActualizado })
+            .eq('id', moto?.id);
+          if (errorUpdate) throw errorUpdate;
+          odometroAplicado = true;
+        }
+
+        const { error } = await supabase.from('rodadas_telemetria').upsert(datosRodada, { onConflict: 'id' });
+        errorInsert = error;
       }
 
-      const { error: errorInsert } = await supabase
-        .from('rodadas_telemetria')
-        .insert({ ...datosRodada, user_id: user.id });
-      if (errorInsert) throw errorInsert;
-
-      setGuardada(true);
-      onGuardada?.({ kilometrajeActualizado, sumarOdometro });
-    } catch (guardadoError) {
-      if (esErrorDeRed(guardadoError)) {
-        encolarRodadaPendiente({
-          rodadaData: datosRodada,
-          sumarOdometro,
-          kmASumar: Math.round(distancia),
-          motoId: moto?.id,
-          insertConfirmado: false,
-          odometroAplicado,
+      if (sinConexion || esErrorDeRed(errorInsert)) {
+        await enqueueOfflineMutation({
+          table: 'rodadas_telemetria',
+          action: 'upsert',
+          payload: {
+            ...datosRodada,
+            _biela_rodada_meta: {
+              sumarOdometro,
+              kmASumar: Math.round(distancia),
+              motoId: moto?.id,
+              odometroAplicado: false,
+            },
+          },
+          onConflict: 'id',
         });
+
+        const cacheRodadas = await getLocalCache(`rodadas_${moto?.id}`, []);
+        await saveLocalCache(`rodadas_${moto?.id}`, [...(Array.isArray(cacheRodadas) ? cacheRodadas : []), {
+          ...datosRodada,
+          pendiente: true,
+        }]);
+
+        if (sumarOdometro && user?.id) {
+          const cacheMotos = await getLocalCache(`motos_${user.id}`, []);
+          const motosActualizadas = Array.isArray(cacheMotos)
+            ? cacheMotos.map((item) => (
+              item.id === moto?.id
+                ? { ...item, kilometraje: Math.max(0, Number(item.kilometraje) || 0) + Math.round(distancia) }
+                : item
+            ))
+            : cacheMotos;
+          await saveLocalCache(`motos_${user.id}`, motosActualizadas);
+        }
+
         setGuardada(true);
         setError('Sin conexión: la rodada quedó guardada en este teléfono y se sincronizará al volver la señal.');
         onGuardada?.({ kilometrajeActualizado: null, sumarOdometro, pendiente: true });
-      } else {
-        setError(guardadoError?.message || 'No se pudo guardar la rodada. Intenta de nuevo.');
+        return;
       }
+
+      if (errorInsert) throw errorInsert;
+
+      const cacheRodadas = await getLocalCache(`rodadas_${moto?.id}`, []);
+      await saveLocalCache(`rodadas_${moto?.id}`, [...(Array.isArray(cacheRodadas) ? cacheRodadas : []), datosRodada]);
+      setGuardada(true);
+      onGuardada?.({ kilometrajeActualizado, sumarOdometro, odometroAplicado });
+    } catch (guardadoError) {
+      setError(guardadoError?.message || 'No se pudo guardar la rodada. Intenta de nuevo.');
     } finally {
       setGuardando(false);
     }
@@ -212,7 +252,7 @@ export default function TarjetaRodadaShare({
             <div className="min-w-0">
               <span className="block text-[9px] font-extrabold uppercase tracking-[0.22em] text-[#a3e635]">Biela / Ride Card</span>
               <h2 className="truncate text-lg font-black tracking-tight">{nombreMoto}</h2>
-              <span className="text-[10px] text-neutral-400">{moto?.year ? `${moto.year} · ` : ''}{formatearFecha(rodada?.fecha_inicio)}</span>
+              <span className="text-[10px] text-neutral-400">{moto?.year ? `${moto.year} • ` : ''}{formatearFecha(rodada?.fecha_inicio)}</span>
             </div>
           </div>
           <span className="shrink-0 rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[9px] font-extrabold uppercase tracking-widest text-neutral-300">

@@ -1,4 +1,5 @@
 import { AlertCircle, CalendarDays, ShieldCheck } from 'lucide-react';
+import { getLocalCache, saveLocalCache } from './offlineStore';
 
 export const DOCUMENTOS_GUANTERA = [
   { clave: 'rcv', etiqueta: 'RCV / Póliza de Seguro' },
@@ -7,7 +8,14 @@ export const DOCUMENTOS_GUANTERA = [
 ];
 
 function crearVacio() {
-  return { rcv: '', licencia: '', medico: '' };
+  return {
+    rcv: '',
+    licencia: '',
+    medico: '',
+    rcv_img: '',
+    licencia_img: '',
+    medico_img: '',
+  };
 }
 
 export function leerDocumentosGuantera(userId) {
@@ -19,10 +27,40 @@ export function leerDocumentosGuantera(userId) {
       rcv: String(datos?.rcv || ''),
       licencia: String(datos?.licencia || ''),
       medico: String(datos?.medico || ''),
+      rcv_img: String(datos?.rcv_img || ''),
+      licencia_img: String(datos?.licencia_img || ''),
+      medico_img: String(datos?.medico_img || ''),
     };
   } catch {
     return crearVacio();
   }
+}
+
+export async function leerDocumentosGuanteraOffline(userId) {
+  const key = `guantera_${userId || 'invitado'}`;
+  const local = leerDocumentosGuantera(userId);
+  const cache = await getLocalCache(key, null);
+  if (!cache || typeof cache !== 'object') return local;
+  return {
+    ...crearVacio(),
+    ...local,
+    ...cache,
+  };
+}
+
+export async function guardarDocumentosGuanteraOffline(userId, documentos) {
+  const key = `guantera_${userId || 'invitado'}`;
+  const normalizado = {
+    ...crearVacio(),
+    ...(documentos || {}),
+  };
+  try {
+    localStorage.setItem(`biela_guantera_${userId || 'invitado'}`, JSON.stringify(normalizado));
+  } catch {
+    // El cache local Dexie conserva la guantera si localStorage falla por cuota.
+  }
+  await saveLocalCache(key, normalizado);
+  return normalizado;
 }
 
 export function obtenerEstadoDocumento(fecha) {

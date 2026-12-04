@@ -3,6 +3,7 @@ import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'r
 import { supabase } from './supabase';
 
 import Navbar from './components/Navbar';
+import OfflineStatusPill from './components/OfflineStatusPill';
 import Dashboard from './pages/Dashboard';
 import MotoDetail from './pages/MotoDetail';
 import MapaGasolina from './pages/MapaGasolina';
@@ -65,6 +66,7 @@ function AppContent({ session, isLightMode, toggleTheme }) {
           </Routes>
         </div>
         {mostrarNavbar && <Navbar />}
+        <OfflineStatusPill />
       </div>
     </div>
   );

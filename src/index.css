@@ -91,6 +91,113 @@ body.light-mode .biela-map .leaflet-tile-pane,
   filter: none;
 }
 
+.biela-cluster-icon,
+.biela-user-icon,
+.biela-destination-icon {
+  background: transparent !important;
+  border: 0 !important;
+}
+
+.biela-cluster-pin {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  font-size: 13px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: transform 150ms ease-out, background-color 150ms ease-out;
+}
+
+.biela-cluster-pin:hover {
+  transform: scale(1.06);
+  background: #1e293b !important;
+}
+
+.biela-user-marker {
+  position: relative;
+  display: grid;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+}
+
+.biela-user-marker__ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  border: 2px solid rgba(132, 204, 22, 0.75);
+  background: rgba(132, 204, 22, 0.16);
+  animation: biela-user-pulse 2.2s ease-out infinite;
+}
+
+.biela-user-marker__dot {
+  position: relative;
+  width: 12px;
+  height: 12px;
+  border-radius: 9999px;
+  border: 2px solid #ffffff;
+  background: #3b82f6;
+  box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.22), 0 2px 6px rgba(0, 0, 0, 0.35);
+}
+
+@keyframes biela-user-pulse {
+  0% {
+    transform: scale(0.55);
+    opacity: 0.85;
+  }
+  70% {
+    transform: scale(1.45);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1.45);
+    opacity: 0;
+  }
+}
+
+.biela-destination-pin {
+  width: 30px;
+  height: 30px;
+  border-radius: 9999px;
+  border: 3px solid #ffffff;
+  background: #84cc16;
+  box-shadow: 0 0 0 6px rgba(132, 204, 22, 0.22), 0 4px 12px rgba(0, 0, 0, 0.3);
+}
+
+.biela-pin {
+  transition: opacity 180ms ease-out, filter 180ms ease-out;
+}
+
+.biela-pin--destacada {
+  filter: drop-shadow(0 0 8px rgba(132, 204, 22, 0.9));
+}
+
+.biela-pin--destacada::after {
+  content: "";
+  position: absolute;
+  inset: -3px;
+  border-radius: 9999px;
+  border: 2px solid rgba(132, 204, 22, 0.75);
+  pointer-events: none;
+}
+
+.biela-pin--atenuada {
+  opacity: 0.28;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .biela-user-marker__ring {
+    animation: none;
+  }
+
+  .biela-cluster-pin,
+  .biela-pin {
+    transition: none;
+  }
+}
+
 .biela-map-tooltip {
   background: rgba(18, 18, 18, 0.92) !important;
   color: #f5f5f5 !important;

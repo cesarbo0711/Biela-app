@@ -10,10 +10,14 @@ import { MotoDetailSkeleton } from '../components/BielaSkeletons.jsx';
 import TarjetaRodadaShare from '../components/TarjetaRodadaShare';
 import ModalEmergenciaRuta from '../components/ModalEmergenciaRuta';
 import {
-  RODADAS_SYNC_EVENT,
-  obtenerRodadasPendientes,
-  sincronizarRodadasPendientes,
-} from '../utils/offlineRodadasQueue';
+  OFFLINE_SYNC_EVENT,
+  enqueueOfflineMutation,
+  esErrorDeRed,
+  getLocalCache,
+  getPendingRodadas,
+  processSyncQueue,
+  saveLocalCache,
+} from '../utils/offlineStore';
 
 const TASA_BCV_URL = 'https://ve.dolarapi.com/v1/dolares/oficial';
 const TASA_BCV_FALLBACK = 36;
@@ -40,21 +44,9 @@ function formatearDuracionRodada(segundos) {
     .join(':');
 }
 
-function rodadasPendientesVisibles(motoId) {
-  return obtenerRodadasPendientes()
-    .filter((pendiente) => {
-      if (pendiente.motoId && pendiente.motoId !== motoId) return false;
-      if (pendiente.rodadaData?.moto_id && pendiente.rodadaData.moto_id !== motoId) return false;
-      return pendiente.sumarOdometro !== false && pendiente.rodadaData?.sumado_al_odometro !== false;
-    })
-    .map((pendiente) => ({
-      ...(pendiente.rodadaData || {}),
-      id: `pendiente-${pendiente.localId}`,
-      localId: pendiente.localId,
-      pendiente: true,
-      fecha_inicio: pendiente.createdAt,
-      sumado_al_odometro: pendiente.sumarOdometro !== false,
-    }));
+async function rodadasPendientesVisibles(motoId) {
+  const pendientes = await getPendingRodadas(motoId);
+  return pendientes.filter((rodada) => rodada.sumado_al_odometro !== false);
 }
 
 function calcularFinanzas(registros) {
@@ -167,18 +159,52 @@ export default function MotoDetail() {
 
   const cargarDatos = useCallback(async () => {
     try {
+      const cacheMoto = await getLocalCache(`moto_${id}`, null);
+      const cacheHistorial = await getLocalCache(`bitacora_${id}`, []);
+      const cacheGasolina = await getLocalCache(`gasolina_${id}`, []);
+      const cacheRodadas = await getLocalCache(`rodadas_${id}`, []);
+      const cacheCatalogo = await getLocalCache('catalogo_servicios', []);
+      const pendientesRodadas = await rodadasPendientesVisibles(id);
+
+      if (cacheMoto) {
+        setMoto(cacheMoto);
+        setKmAlMomento(cacheMoto.kilometraje);
+      }
+      if (Array.isArray(cacheCatalogo) && cacheCatalogo.length > 0) {
+        setCatalogoServicios(cacheCatalogo);
+      }
+      if (Array.isArray(cacheHistorial)) setHistorial(cacheHistorial);
+      if (Array.isArray(cacheGasolina)) setHistorialGasolina(cacheGasolina);
+      if (Array.isArray(cacheRodadas)) {
+        const visiblesCache = cacheRodadas
+          .filter((rodada) => rodada.sumado_al_odometro !== false)
+          .concat(pendientesRodadas);
+        setRodadas(visiblesCache);
+      }
+      if (cacheMoto || (cacheHistorial || []).length > 0 || (cacheGasolina || []).length > 0) {
+        setCargandoInicial(false);
+      }
+
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        setCargandoInicial(false);
+        return;
+      }
+
       const { data: motoData } = await supabase.from('motos').select('*').eq('id', id).single();
       if (motoData) {
         setMoto(motoData);
         setKmAlMomento(motoData.kilometraje);
+        await saveLocalCache(`moto_${id}`, motoData);
       }
 
       const { data: catalogoData } = await supabase.from('catalogo_servicios').select('*');
       if (catalogoData) {
-        setCatalogoServicios([...catalogoData].sort((a, b) =>
+        const catalogoOrdenado = [...catalogoData].sort((a, b) =>
           (Number(a.intervalo_km) || 0) - (Number(b.intervalo_km) || 0)
           || (Number(a.id) || 0) - (Number(b.id) || 0)
-        ));
+        );
+        setCatalogoServicios(catalogoOrdenado);
+        await saveLocalCache('catalogo_servicios', catalogoOrdenado);
       }
 
       const { data: historialData } = await supabase
@@ -187,7 +213,10 @@ export default function MotoDetail() {
         .eq('moto_id', id)
         .order('fecha_servicio', { ascending: false });
 
-      if (historialData) setHistorial(historialData);
+      if (historialData) {
+        setHistorial(historialData);
+        await saveLocalCache(`bitacora_${id}`, historialData);
+      }
 
       const { data: gasolinaData } = await supabase
         .from('registro_gasolina')
@@ -195,18 +224,20 @@ export default function MotoDetail() {
         .eq('moto_id', id)
         .order('fecha', { ascending: true });
 
-      if (gasolinaData) setHistorialGasolina(gasolinaData);
+      if (gasolinaData) {
+        setHistorialGasolina(gasolinaData);
+        await saveLocalCache(`gasolina_${id}`, gasolinaData);
+      }
 
       const { data: rodadasData } = await supabase
         .from('rodadas_telemetria')
         .select('*')
         .eq('moto_id', id);
 
-      const visibles = (rodadasData || [])
-        .filter((rodada) => rodada.sumado_al_odometro !== false)
-        .concat(rodadasPendientesVisibles(id));
-
+      const rodadasRemotas = (rodadasData || []).filter((rodada) => rodada.sumado_al_odometro !== false);
+      const visibles = rodadasRemotas.concat(await rodadasPendientesVisibles(id));
       setRodadas(visibles);
+      await saveLocalCache(`rodadas_${id}`, rodadasRemotas);
     } catch (error) {
       console.error("Error al cargar la bitácora:", error);
     } finally {
@@ -220,18 +251,18 @@ export default function MotoDetail() {
       setUsuarioActual(user);
     };
     const sincronizar = async () => {
-      await sincronizarRodadasPendientes(supabase);
+      await processSyncQueue(supabase);
       cargarDatos();
     };
     const recargar = () => cargarDatos();
 
     obtenerUsuario();
     sincronizar();
-    window.addEventListener(RODADAS_SYNC_EVENT, recargar);
+    window.addEventListener(OFFLINE_SYNC_EVENT, recargar);
     window.addEventListener('online', sincronizar);
 
     return () => {
-      window.removeEventListener(RODADAS_SYNC_EVENT, recargar);
+      window.removeEventListener(OFFLINE_SYNC_EVENT, recargar);
       window.removeEventListener('online', sincronizar);
     };
   }, [id, cargarDatos]);
@@ -241,26 +272,71 @@ export default function MotoDetail() {
     if (!servicioIdSeleccionado) return alert('Selecciona un servicio del catálogo');
     setCargando(true);
 
-    const { error } = await supabase.from('bitacora_servicios').insert([{
+    const kmNumerico = parseInt(kmAlMomento) || 0;
+    const payload = {
       moto_id: id,
       servicio_id: parseInt(servicioIdSeleccionado),
-      km_al_momento: parseInt(kmAlMomento),
+      km_al_momento: kmNumerico,
       fecha_servicio: fechaServicio,
-      notas: notas
-    }]);
+      notas: notas,
+    };
 
-    if (error) {
-      alert('Error: ' + error.message);
-    } else {
-      if (parseInt(kmAlMomento) > moto.kilometraje) {
-        await supabase.from('motos').update({ kilometraje: parseInt(kmAlMomento) }).eq('id', id);
+    try {
+      const sinConexion = typeof navigator !== 'undefined' && navigator.onLine === false;
+      let error = null;
+      if (!sinConexion) {
+        const resultado = await supabase.from('bitacora_servicios').insert([payload]);
+        error = resultado.error;
+      }
+
+      const servicio = catalogoServicios.find((cat) => String(cat.id) === String(servicioIdSeleccionado));
+      const registroLocal = {
+        ...payload,
+        id: `offline-${Date.now()}`,
+        pendiente: true,
+        catalogo_servicios: servicio ? { nombre: servicio.nombre, intervalo_km: servicio.intervalo_km } : null,
+      };
+
+      if (sinConexion || esErrorDeRed(error)) {
+        await enqueueOfflineMutation({ table: 'bitacora_servicios', action: 'insert', payload });
+        const cache = await getLocalCache(`bitacora_${id}`, []);
+        await saveLocalCache(`bitacora_${id}`, [registroLocal, ...(Array.isArray(cache) ? cache : [])]);
+
+        if (kmNumerico > (Number(moto?.kilometraje) || 0)) {
+          await enqueueOfflineMutation({
+            table: 'motos',
+            action: 'update',
+            payload: { kilometraje: kmNumerico },
+            matchFilter: { id },
+          });
+          const motoActualizada = { ...moto, kilometraje: kmNumerico };
+          setMoto(motoActualizada);
+          setKmAlMomento(kmNumerico);
+          await saveLocalCache(`moto_${id}`, motoActualizada);
+        }
+
+        setHistorial((prev) => [registroLocal, ...prev]);
+        setServicioIdSeleccionado('');
+        setNotas('');
+        setIsModalOpen(false);
+        alert('Guardado localmente. Se sincronizará al recuperar señal.');
+        return;
+      }
+
+      if (error) throw error;
+
+      if (kmNumerico > (Number(moto?.kilometraje) || 0)) {
+        await supabase.from('motos').update({ kilometraje: kmNumerico }).eq('id', id);
       }
       setServicioIdSeleccionado('');
       setNotas('');
       setIsModalOpen(false);
-      cargarDatos(); 
+      cargarDatos();
+    } catch (err) {
+      alert('Error: ' + (err?.message || 'No se pudo guardar el servicio.'));
+    } finally {
+      setCargando(false);
     }
-    setCargando(false);
   };
 
   const borrarMantenimiento = async () => {
@@ -287,8 +363,9 @@ export default function MotoDetail() {
     setCargando(false);
   };
 
-  const manejarGasolinaAnotada = () => {
-    cargarDatos(); 
+  const manejarGasolinaAnotada = (info) => {
+    if (info?.mensaje) alert(info.mensaje);
+    cargarDatos();
   };
 
   const abrirRegistroServicio = (servicioId = null) => {
