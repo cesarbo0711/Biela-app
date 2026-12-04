@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { AlertTriangle, ArrowLeft, Check, Copy, Download, Fuel, Navigation, Route, Share2, Trash2, Wrench, X } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, Camera, Check, Copy, Download, Fuel, Navigation, Route, Share2, Trash2, Wrench, X } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { supabase } from '../supabase';
 import './MotoDetail.css';
@@ -18,6 +18,7 @@ import {
   processSyncQueue,
   saveLocalCache,
 } from '../utils/offlineStore';
+import { leerKilometrajeDesdeImagen } from '../utils/odometroOcr';
 
 const TASA_BCV_URL = 'https://ve.dolarapi.com/v1/dolares/oficial';
 const TASA_BCV_FALLBACK = 36;
@@ -42,6 +43,19 @@ function formatearDuracionRodada(segundos) {
   return [Math.floor(total / 3600), Math.floor((total % 3600) / 60), total % 60]
     .map((valor) => String(valor).padStart(2, '0'))
     .join(':');
+}
+
+function fechaHoyLocal() {
+  const ahora = new Date();
+  const offset = ahora.getTimezoneOffset() * 60000;
+  return new Date(ahora.getTime() - offset).toISOString().split('T')[0];
+}
+
+function fechaHaceDiasLocal(dias) {
+  const ahora = new Date();
+  ahora.setDate(ahora.getDate() - dias);
+  const offset = ahora.getTimezoneOffset() * 60000;
+  return new Date(ahora.getTime() - offset).toISOString().split('T')[0];
 }
 
 async function rodadasPendientesVisibles(motoId) {
@@ -123,12 +137,18 @@ export default function MotoDetail() {
   // Formulario
   const [servicioIdSeleccionado, setServicioIdSeleccionado] = useState('');
   const [kmAlMomento, setKmAlMomento] = useState('');
-  const [fechaServicio, setFechaServicio] = useState(new Date().toISOString().split('T')[0]);
+  const [fechaServicio, setFechaServicio] = useState(() => fechaHoyLocal());
   const [notas, setNotas] = useState('');
   const [cargando, setCargando] = useState(false);
   const [cargandoInicial, setCargandoInicial] = useState(true);
+  const [leyendoOdometro, setLeyendoOdometro] = useState(false);
+  const [avisoOdometro, setAvisoOdometro] = useState('');
+  const [errorServicio, setErrorServicio] = useState('');
   const [tasaBcv, setTasaBcv] = useState(() => leerTasaCacheada() ?? TASA_BCV_FALLBACK);
   const [tasaBcvEsFallback, setTasaBcvEsFallback] = useState(() => !leerTasaCacheada());
+  const inputFotoOdometroRef = useRef(null);
+  const fechaMinServicio = fechaHaceDiasLocal(3);
+  const fechaMaxServicio = fechaHoyLocal();
 
   useEffect(() => {
     let activo = true;
@@ -269,10 +289,32 @@ export default function MotoDetail() {
 
   const registrarMantenimiento = async (e) => {
     e.preventDefault();
-    if (!servicioIdSeleccionado) return alert('Selecciona un servicio del catálogo');
-    setCargando(true);
+    if (!servicioIdSeleccionado) {
+      setErrorServicio('Selecciona un servicio del catálogo.');
+      return;
+    }
 
-    const kmNumerico = parseInt(kmAlMomento) || 0;
+    const kmActualMoto = Number(moto?.kilometraje) || 0;
+    const kmNumerico = parseInt(kmAlMomento, 10);
+    const fechaMin = fechaHaceDiasLocal(3);
+    const fechaMax = fechaHoyLocal();
+
+    if (!Number.isFinite(kmNumerico) || kmNumerico < 0) {
+      setErrorServicio('Ingresa un kilometraje válido.');
+      return;
+    }
+    if (kmNumerico < kmActualMoto) {
+      setErrorServicio(`El odómetro no puede ser menor al actual (${kmActualMoto.toLocaleString('es-VE')} km).`);
+      return;
+    }
+    if (!fechaServicio || fechaServicio < fechaMin || fechaServicio > fechaMax) {
+      setErrorServicio('Solo puedes registrar datos de hoy o hasta un máximo de 3 días atrás para mantener la bitácora verificable.');
+      return;
+    }
+
+    setCargando(true);
+    setErrorServicio('');
+
     const payload = {
       moto_id: id,
       servicio_id: parseInt(servicioIdSeleccionado),
@@ -316,12 +358,14 @@ export default function MotoDetail() {
         }
 
         setHistorial((prev) => [registroLocal, ...prev]);
-        setServicioIdSeleccionado('');
-        setNotas('');
-        setIsModalOpen(false);
-        alert('Guardado localmente. Se sincronizará al recuperar señal.');
-        return;
-      }
+      setServicioIdSeleccionado('');
+      setNotas('');
+      setErrorServicio('');
+      setAvisoOdometro('Guardado localmente. Se sincronizará al recuperar señal.');
+      setIsModalOpen(false);
+      alert('Guardado localmente. Se sincronizará al recuperar señal.');
+      return;
+    }
 
       if (error) throw error;
 
@@ -330,10 +374,12 @@ export default function MotoDetail() {
       }
       setServicioIdSeleccionado('');
       setNotas('');
+      setErrorServicio('');
+      setAvisoOdometro('');
       setIsModalOpen(false);
       cargarDatos();
     } catch (err) {
-      alert('Error: ' + (err?.message || 'No se pudo guardar el servicio.'));
+      setErrorServicio(err?.message || 'No se pudo guardar el servicio.');
     } finally {
       setCargando(false);
     }
@@ -368,11 +414,35 @@ export default function MotoDetail() {
     cargarDatos();
   };
 
+  const manejarFotoOdometro = async (evento) => {
+    const archivo = evento.target.files?.[0];
+    evento.target.value = '';
+    if (!archivo) return;
+
+    setLeyendoOdometro(true);
+    setAvisoOdometro('Leyendo odómetro desde la foto...');
+    try {
+      const { valor } = await leerKilometrajeDesdeImagen(archivo);
+      if (valor === null) {
+        setAvisoOdometro('No se pudo leer claro, ingrésalo manual.');
+        return;
+      }
+      setKmAlMomento(String(valor));
+      setAvisoOdometro(`Odómetro leído: ${valor.toLocaleString('es-VE')} km`);
+    } catch {
+      setAvisoOdometro('No se pudo leer claro, ingrésalo manual.');
+    } finally {
+      setLeyendoOdometro(false);
+    }
+  };
+
   const abrirRegistroServicio = (servicioId = null) => {
     if (moto) setKmAlMomento(moto.kilometraje);
     setServicioIdSeleccionado(servicioId ? String(servicioId) : '');
-    setFechaServicio(new Date().toISOString().split('T')[0]);
+    setFechaServicio(fechaHoyLocal());
     setNotas('');
+    setErrorServicio('');
+    setAvisoOdometro('');
     setIsModalOpen(true);
   };
 
@@ -765,9 +835,9 @@ if (!moto) return <div className="min-h-screen flex items-center justify-center 
       </button>
 
       {/* MODAL: GASOLINA */}
-      {mostrarModalGasolina && usuarioActual && (
+      {mostrarModalGasolina && (
         <ModalSurtirGasolina 
-          userId={usuarioActual.id} 
+          userId={usuarioActual?.id} 
           motoId={id} 
           kilometrajeMoto={moto.kilometraje}
           onClose={() => setMostrarModalGasolina(false)}
@@ -810,11 +880,49 @@ if (!moto) return <div className="min-h-screen flex items-center justify-center 
               <div className="flex gap-4">
                 <div className="flex-1">
                   <label className="text-[10px] font-extrabold text-neutral-500 uppercase tracking-widest block mb-2">Odómetro (KM)</label>
-                  <input type="number" value={kmAlMomento} onChange={(e) => setKmAlMomento(e.target.value)} required className="w-full bg-neutral-100 dark:bg-black/50 border border-neutral-200 dark:border-white/10 text-neutral-900 dark:text-white rounded-xl p-3.5 text-sm focus:border-lime-500 focus:outline-none" />
+                  <div className="flex gap-2">
+                    <input
+                      type="number"
+                      min={Number(moto?.kilometraje) || 0}
+                      value={kmAlMomento}
+                      onChange={(e) => setKmAlMomento(e.target.value)}
+                      required
+                      className="w-full min-w-0 bg-neutral-100 dark:bg-black/50 border border-neutral-200 dark:border-white/10 text-neutral-900 dark:text-white rounded-xl p-3.5 text-sm focus:border-lime-500 focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => inputFotoOdometroRef.current?.click()}
+                      disabled={leyendoOdometro}
+                      aria-label="Leer odómetro desde foto"
+                      title="Leer odómetro desde foto"
+                      className="grid h-[50px] w-[50px] shrink-0 place-items-center rounded-xl border border-lime-500/40 bg-lime-500/10 text-lime-700 dark:text-lime-300 disabled:opacity-60"
+                    >
+                      <Camera size={18} strokeWidth={2} />
+                    </button>
+                    <input
+                      ref={inputFotoOdometroRef}
+                      type="file"
+                      accept="image/*"
+                      capture="environment"
+                      className="hidden"
+                      onChange={manejarFotoOdometro}
+                    />
+                  </div>
+                  <p className="mt-2 text-[10px] text-neutral-500 dark:text-neutral-400">
+                    {leyendoOdometro ? 'Leyendo odómetro...' : (avisoOdometro || 'Puedes escribirlo o leerlo con foto.')}
+                  </p>
                 </div>
                 <div className="flex-1">
                   <label className="text-[10px] font-extrabold text-neutral-500 uppercase tracking-widest block mb-2">Fecha</label>
-                  <input type="date" value={fechaServicio} onChange={(e) => setFechaServicio(e.target.value)} required className="w-full bg-neutral-100 dark:bg-black/50 border border-neutral-200 dark:border-white/10 text-neutral-900 dark:text-white rounded-xl p-3.5 text-sm focus:border-lime-500 focus:outline-none" />
+                  <input
+                    type="date"
+                    min={fechaMinServicio}
+                    max={fechaMaxServicio}
+                    value={fechaServicio}
+                    onChange={(e) => setFechaServicio(e.target.value)}
+                    required
+                    className="w-full bg-neutral-100 dark:bg-black/50 border border-neutral-200 dark:border-white/10 text-neutral-900 dark:text-white rounded-xl p-3.5 text-sm focus:border-lime-500 focus:outline-none"
+                  />
                 </div>
               </div>
 
@@ -829,9 +937,15 @@ if (!moto) return <div className="min-h-screen flex items-center justify-center 
                 />
               </div>
 
+              {errorServicio && (
+                <p className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[11px] font-semibold text-amber-700 dark:text-amber-300">
+                  {errorServicio}
+                </p>
+              )}
+
               <div className="flex gap-3 mt-4">
                 <button type="button" className="flex-1 bg-neutral-200 dark:bg-white/5 hover:bg-neutral-300 dark:hover:bg-white/10 text-neutral-800 dark:text-white font-bold py-3.5 rounded-xl transition-colors" onClick={() => setIsModalOpen(false)}>Cancelar</button>
-                <button type="submit" className="flex-1 bg-lime-500 hover:bg-lime-400 text-black font-extrabold py-3.5 rounded-xl transition-colors" disabled={cargando}>{cargando ? 'Guardando...' : 'Registrar'}</button>
+                <button type="submit" className="flex-1 bg-lime-500 hover:bg-lime-400 text-black font-extrabold py-3.5 rounded-xl transition-colors" disabled={cargando || leyendoOdometro}>{cargando ? 'Guardando...' : 'Registrar'}</button>
               </div>
             </form>
           </div>

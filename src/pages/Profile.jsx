@@ -4,7 +4,6 @@ import { ProfileSkeleton } from '../components/BielaSkeletons.jsx';
 import InstallPWAButton from '../components/InstallPWAButton';
 import { useNavigate } from 'react-router-dom';
 import { Camera, FileCheck2, HelpCircle, LogOut, Moon, RefreshCw, Settings, Sun, User, X } from 'lucide-react';
-import { ThemeBall } from '../components/ThemeBall';
 import GuanteraDigital from '../components/GuanteraDigital';
 import { obtenerResumenGuantera } from '../utils/guantera';
 import {
@@ -219,8 +218,6 @@ export default function Profile({ usuario, isLightMode, toggleTheme }) {
 
   return (
     <div className="biela-fade-in profile-container fade-in">
-      <ThemeBall isLightMode={isLightMode} toggleTheme={toggleTheme} />
-
       <div className="profile-header">
         <div className="avatar-wrapper-main">
           <img src={avatarUrl} alt="Avatar de perfil" className="profile-avatar-img" />
