@@ -21,6 +21,19 @@ import './AdminPanel.css';
 const ESTADOS = ['Surtiendo', 'Cerrada', 'Solo Gasoil', 'Sin gasolina'];
 const COLAS = ['Sin cola', 'Cola corta', 'Cola larga', 'Sin info'];
 
+function crearResultadoVacio() {
+  return {
+    estaciones: [],
+    estaciones_no_encontradas: [],
+    precios_motos: [],
+    comercios_detectados: [],
+  };
+}
+
+function listaSegura(valor) {
+  return Array.isArray(valor) ? valor : [];
+}
+
 function leerArchivoTexto(file) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -49,7 +62,7 @@ export default function AdminPanel() {
   const [textoWhatsapp, setTextoWhatsapp] = useState('');
   const [analizando, setAnalizando] = useState(false);
   const [publicando, setPublicando] = useState(false);
-  const [resultado, setResultado] = useState({ estaciones: [], estaciones_no_encontradas: [], precios_motos: [], comercios_detectados: [] });
+  const [resultado, setResultado] = useState(crearResultadoVacio);
   const [seleccionadas, setSeleccionadas] = useState({});
   const [ediciones, setEdiciones] = useState({});
   const [mensaje, setMensaje] = useState('');
@@ -63,11 +76,25 @@ export default function AdminPanel() {
     setCargandoDatos(true);
     try {
       const [estRes, comRes] = await Promise.all([
-        supabase.from('estaciones_servicio').select('*').order('updated_at', { ascending: false }).limit(200),
+        supabase.from('estaciones_servicio').select('*').order('nombre', { ascending: true }).limit(200),
         supabase.from('comercios').select('id,nombre,categoria,ciudad,telefono_whatsapp,abierto_24h').order('nombre', { ascending: true }).limit(200),
       ]);
-      if (!estRes.error) setEstaciones(estRes.data || []);
-      if (!comRes.error) setComercios(comRes.data || []);
+      if (estRes.error) {
+        console.error('Error cargando estaciones:', estRes.error);
+        setEstaciones([]);
+      } else {
+        setEstaciones(listaSegura(estRes.data));
+      }
+      if (comRes.error) {
+        console.error('Error cargando comercios:', comRes.error);
+        setComercios([]);
+      } else {
+        setComercios(listaSegura(comRes.data));
+      }
+    } catch (error) {
+      console.error('Error cargando datos del panel:', error);
+      setEstaciones([]);
+      setComercios([]);
     } finally {
       setCargandoDatos(false);
     }
@@ -92,7 +119,7 @@ export default function AdminPanel() {
   }, [navigate, cargarDatos]);
 
   const estacionesParaIA = useMemo(
-    () => estaciones.map((e) => ({ id: e.id, nombre: e.nombre, ciudad: e.ciudad, tipo_combustible: e.tipo })),
+    () => listaSegura(estaciones).map((e) => ({ id: e.id, nombre: e.nombre, ciudad: e.ciudad, tipo_combustible: e.tipo })),
     [estaciones],
   );
 
@@ -122,15 +149,22 @@ export default function AdminPanel() {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data?.error || 'No se pudo analizar el reporte.');
-      const actualizaciones = Array.isArray(data.actualizaciones) ? data.actualizaciones : [];
-      const noEncontradas = Array.isArray(data.no_encontradas) ? data.no_encontradas : [];
+      const actualizaciones = listaSegura(data?.estaciones);
+      const noEncontradas = listaSegura(data?.estaciones_no_encontradas);
+      const preciosMotos = listaSegura(data?.precios_motos);
+      const comerciosDetectados = listaSegura(data?.comercios_detectados);
       const sel = {};
       const ed = {};
       actualizaciones.forEach((item) => {
         sel[item.estacion_id] = true;
         ed[item.estacion_id] = { estado_actual: item.estado_actual, nivel_cola: item.nivel_cola || 'Sin info' };
       });
-      setResultado({ actualizaciones, no_encontradas: noEncontradas });
+      setResultado({
+        estaciones: actualizaciones,
+        estaciones_no_encontradas: noEncontradas,
+        precios_motos: preciosMotos,
+        comercios_detectados: comerciosDetectados,
+      });
       setSeleccionadas(sel);
       setEdiciones(ed);
       setMensaje(actualizaciones.length ? `Se detectaron ${actualizaciones.length} estación(es). Revisa y publica.` : 'No se detectaron coincidencias claras.');
@@ -145,21 +179,21 @@ export default function AdminPanel() {
   const editarCampo = (id, campo, valor) => setEdiciones((prev) => ({ ...prev, [id]: { ...(prev[id] || {}), [campo]: valor } }));
 
   const publicar = async () => {
-    const pendientes = (resultado.estaciones || []).filter((item) => seleccionadas[item.estacion_id]);
+    const pendientes = listaSegura(resultado?.estaciones).filter((item) => seleccionadas?.[item.estacion_id]);
     if (!pendientes.length) { setMensaje('Selecciona al menos una estación para publicar.'); return; }
     setPublicando(true);
     setMensaje('');
     let ok = 0;
     const errores = [];
     for (const item of pendientes) {
-      const cambios = ediciones[item.estacion_id] || {};
+      const cambios = ediciones?.[item.estacion_id] || {};
       const { error } = await supabase
         .from('estaciones_servicio')
         .update({
           estado_actual: cambios.estado_actual || item.estado_actual,
           nivel_cola: cambios.nivel_cola || item.nivel_cola || 'Sin info',
           fuente_reporte: 'Reporte Verificado',
-          updated_at: new Date().toISOString(),
+          ultima_actualizacion: new Date().toISOString(),
         })
         .eq('id', item.estacion_id);
       if (error) errores.push(item.nombre_estacion); else ok += 1;
@@ -189,7 +223,7 @@ export default function AdminPanel() {
       estado_actual: prefill.estado_actual || 'Sin gasolina',
       nivel_cola: 'Sin info',
       fuente_reporte: 'Reporte Verificado',
-      updated_at: new Date().toISOString(),
+      ultima_actualizacion: new Date().toISOString(),
     };
     if (!payload.nombre || !payload.ciudad) { setMensaje('Nombre y ciudad son obligatorios.'); return; }
     if (Number.isNaN(payload.latitud) || Number.isNaN(payload.longitud)) { setMensaje('Latitud y longitud deben ser válidas.'); return; }
@@ -213,7 +247,7 @@ export default function AdminPanel() {
     if (!payload.nombre) return;
     const { error } = await supabase.from('comercios').insert(payload);
     if (error) { setMensaje(`No se pudo guardar comercio: ${error.message}`); return; }
-    setResultado((prev) => ({ ...prev, comercios_detectados: (prev.comercios_detectados || []).filter((_, i) => i !== idx) }));
+    setResultado((prev) => ({ ...(prev || crearResultadoVacio()), comercios_detectados: listaSegura(prev?.comercios_detectados).filter((_, i) => i !== idx) }));
     setMensaje(`Comercio "${payload.nombre}" guardado.`);
     await cargarDatos();
   };
@@ -231,17 +265,17 @@ export default function AdminPanel() {
     };
     const { error } = await supabase.from('referencias_precios_motos').insert(payload);
     if (error) { setMensaje(`No se pudo guardar precio: ${error.message}`); return; }
-    setResultado((prev) => ({ ...prev, precios_motos: (prev.precios_motos || []).filter((_, i) => i !== idx) }));
+    setResultado((prev) => ({ ...(prev || crearResultadoVacio()), precios_motos: listaSegura(prev?.precios_motos).filter((_, i) => i !== idx) }));
     setMensaje(`Referencia de precio guardada: ${[payload.marca, payload.modelo].filter(Boolean).join(' ')}.`);
   };
 
   const cambiarEstadoRapido = async (estacion, estado_actual) => {
     const { error } = await supabase
       .from('estaciones_servicio')
-      .update({ estado_actual, fuente_reporte: 'Reporte Verificado', updated_at: new Date().toISOString() })
+      .update({ estado_actual, fuente_reporte: 'Reporte Verificado', ultima_actualizacion: new Date().toISOString() })
       .eq('id', estacion.id);
     if (error) { setMensaje('No se pudo actualizar la estación.'); return; }
-    setEstaciones((prev) => prev.map((e) => (e.id === estacion.id ? { ...e, estado_actual, fuente_reporte: 'Reporte Verificado' } : e)));
+    setEstaciones((prev) => listaSegura(prev).map((e) => (e.id === estacion.id ? { ...e, estado_actual, fuente_reporte: 'Reporte Verificado' } : e)));
   };
 
   if (cargando) {
@@ -249,7 +283,13 @@ export default function AdminPanel() {
   }
   if (!autorizado) return null;
 
-  const seleccionCount = (resultado.estaciones || []).filter((item) => seleccionadas[item.estacion_id]).length;
+  const estacionesLista = listaSegura(estaciones);
+  const comerciosLista = listaSegura(comercios);
+  const actualizacionesPreview = listaSegura(resultado?.estaciones);
+  const noEncontradasPreview = listaSegura(resultado?.estaciones_no_encontradas);
+  const preciosPreview = listaSegura(resultado?.precios_motos);
+  const comerciosPreview = listaSegura(resultado?.comercios_detectados);
+  const seleccionCount = actualizacionesPreview.filter((item) => seleccionadas?.[item.estacion_id]).length;
 
   return (
     <div className="admin-shell">
@@ -315,12 +355,12 @@ export default function AdminPanel() {
               </div>
 
               <div className="admin-results">
-                {resultado.actualizaciones.length === 0 && (
+                {actualizacionesPreview.length === 0 && (
                   <div className="admin-empty">Sin resultados aún. Analiza un lote de mensajes para ver coincidencias.</div>
                 )}
-                {resultado.actualizaciones.map((item) => {
-                  const ed = ediciones[item.estacion_id] || {};
-                  const checked = !!seleccionadas[item.estacion_id];
+                {actualizacionesPreview.map((item) => {
+                  const ed = ediciones?.[item.estacion_id] || {};
+                  const checked = !!seleccionadas?.[item.estacion_id];
                   return (
                     <div key={item.estacion_id} className={`admin-result ${checked ? 'is-selected' : ''}`}>
                       <label className="admin-result-check">
@@ -347,10 +387,10 @@ export default function AdminPanel() {
                 })}
               </div>
 
-              {(resultado.estaciones_no_encontradas || []).length > 0 && (
+              {noEncontradasPreview.length > 0 && (
                 <div className="admin-missing">
                   <div className="admin-missing-title">Mencionadas pero no registradas</div>
-                  {(resultado.estaciones_no_encontradas || []).map((item, idx) => (
+                  {noEncontradasPreview.map((item, idx) => (
                     <div key={`${item.nombre_mencionado}-${idx}`} className="admin-missing-item">
                       <div>
                         <strong>{item.nombre_mencionado}</strong>
@@ -364,14 +404,14 @@ export default function AdminPanel() {
                 </div>
               )}
 
-              {(resultado.precios_motos || []).length > 0 && (
+              {preciosPreview.length > 0 && (
                 <div className="admin-missing">
                   <div className="admin-missing-title">Precios de motos detectados (referencia)</div>
-                  {(resultado.precios_motos || []).map((item, idx) => (
+                  {preciosPreview.map((item, idx) => (
                     <div key={`${item.marca}-${item.modelo}-${idx}`} className="admin-missing-item">
                       <div>
                         <strong>{[item.marca, item.modelo, item.year].filter(Boolean).join(' ') || 'Moto'}</strong>
-                        <span>{item.precio_usd ? `USD ${item.precio_usd}` : 'Sin precio'}{item.kilometraje ? ` ? ${item.kilometraje} km` : ''}{item.condicion_nota ? ` ? ${item.condicion_nota}` : ''}</span>
+                        <span>{item.precio_usd ? `USD ${item.precio_usd}` : 'Sin precio'}{item.kilometraje ? ` · ${item.kilometraje} km` : ''}{item.condicion_nota ? ` · ${item.condicion_nota}` : ''}</span>
                       </div>
                       <button type="button" className="admin-btn admin-btn-ghost admin-btn-small" onClick={() => guardarPrecioDetectado(item, idx)}>
                         <Plus size={14} strokeWidth={1.75} /> Guardar referencia
@@ -382,21 +422,21 @@ export default function AdminPanel() {
                 </div>
               )}
 
-              {(resultado.comercios_detectados || []).length > 0 && (
+              {comerciosPreview.length > 0 && (
                 <div className="admin-missing">
                   <div className="admin-missing-title">Caucheras / talleres detectados</div>
-                  {(resultado.comercios_detectados || []).map((item, idx) => (
+                  {comerciosPreview.map((item, idx) => (
                     <div key={`${item.nombre}-${idx}`} className="admin-missing-item">
                       <div>
                         <strong>{item.nombre}</strong>
-                        <span>{item.categoria || 'Comercio'}{item.direccion ? ` ? ${item.direccion}` : ''}{item.telefono_whatsapp ? ` ? ${item.telefono_whatsapp}` : ''}</span>
+                        <span>{item.categoria || 'Comercio'}{item.direccion ? ` · ${item.direccion}` : ''}{item.telefono_whatsapp ? ` · ${item.telefono_whatsapp}` : ''}</span>
                       </div>
                       <button type="button" className="admin-btn admin-btn-ghost admin-btn-small" onClick={() => guardarComercioDetectado(item, idx)}>
                         <Plus size={14} strokeWidth={1.75} /> Guardar comercio
                       </button>
                     </div>
                   ))}
-                  <p className="admin-result-evidence">Solo comercios/talleres/caucheras. Mensajes de polic?a/alcabalas ignorados por instrucci?n.</p>
+                  <p className="admin-result-evidence">Solo comercios/talleres/caucheras. Mensajes de policía/alcabalas ignorados por instrucción.</p>
                 </div>
               )}
             </div>
@@ -441,7 +481,7 @@ export default function AdminPanel() {
                 </div>
               </div>
               <div className="admin-list">
-                {estaciones.map((est) => (
+                {estacionesLista.map((est) => (
                   <div key={est.id} className="admin-list-item">
                     <div className="admin-list-main">
                       <strong>{est.nombre}</strong>
@@ -454,7 +494,7 @@ export default function AdminPanel() {
                     </div>
                   </div>
                 ))}
-                {estaciones.length === 0 && <div className="admin-empty">No hay estaciones cargadas.</div>}
+                {estacionesLista.length === 0 && <div className="admin-empty">No hay estaciones cargadas.</div>}
               </div>
 
               <div className="admin-card-head admin-card-head-sub">
@@ -464,7 +504,7 @@ export default function AdminPanel() {
                 </div>
               </div>
               <div className="admin-list admin-list-compact">
-                {comercios.map((c) => (
+                {comerciosLista.map((c) => (
                   <div key={c.id} className="admin-list-item">
                     <div className="admin-list-main">
                       <strong>{c.nombre}</strong>
@@ -472,7 +512,7 @@ export default function AdminPanel() {
                     </div>
                   </div>
                 ))}
-                {comercios.length === 0 && <div className="admin-empty">No hay comercios cargados.</div>}
+                {comerciosLista.length === 0 && <div className="admin-empty">No hay comercios cargados.</div>}
               </div>
             </div>
           </motion.section>
