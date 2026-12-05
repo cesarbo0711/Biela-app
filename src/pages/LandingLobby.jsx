@@ -25,7 +25,6 @@ import {
   Mail,
   MapPin,
   Menu,
-  MessageCircle,
   Moon,
   Navigation,
   Phone,
@@ -38,6 +37,7 @@ import {
   Sun,
   User,
   Wallet,
+  WifiOff,
   Wrench,
   X,
 } from 'lucide-react';
@@ -161,16 +161,12 @@ const TESTIMONIALS = [
 
 const FAQS = [
   {
-    question: '¿Tus datos están seguros?',
-    answer: 'Sí. Tu garaje, bitácora y reportes viven en Supabase con autenticación por correo y acceso por usuario. Nadie ve tu historial salvo que tú compartas el enlace verificable o exportes tu PDF.',
+    question: '?Puedo usar Biela sin se?al?',
+    answer: 'S?. Biela es Offline-First: puedes consultar tu garaje, guardar documentos en la Guantera y registrar acciones clave sin conexi?n. La app guarda los cambios en tu dispositivo.',
   },
   {
-    question: '¿Realmente es gratis?',
-    answer: 'Sí. Biela es gratis para motorizados: garaje, bitácora, BujIA, radar comunitario, directorio de auxilio y exportación de la Hoja de Vida PDF sin suscripción.',
-  },
-  {
-    question: '¿Funciona sin internet?',
-    answer: 'Biela se instala como PWA y abre desde tu pantalla de inicio. La interfaz y tus datos recientes quedan disponibles en el teléfono; cuando vuelve la conexión, se sincronizan los cambios.',
+    question: '?Qu? pasa cuando vuelve internet?',
+    answer: 'Biela sincroniza autom?ticamente la cola pendiente con tu cuenta cuando recuperas conexi?n. No tienes que repetir los registros ni exportar nada manualmente.',
   },
   {
     question: '¿Cómo exporto la Hoja de Vida PDF?',
@@ -1459,7 +1455,7 @@ export default function LandingLobby({ session, isLightMode, toggleTheme }) {
               </h1>
 
               <p className="landing-subtitle">
-                Registra mantenimientos, calcula tu rendimiento real en Km/L (USD/Bs), pide auxilio vial 24/7 por WhatsApp y entrega un certificado PDF verificado cuando vendas tu moto.
+                Escanea tu od?metro con la c?mara (OCR), registra gasolina y mantenimientos en una bit?cora verificable, y lleva el historial real de tu moto listo para compartir o vender con confianza.
               </p>
 
               <div className="landing-hero-actions">
@@ -1467,13 +1463,13 @@ export default function LandingLobby({ session, isLightMode, toggleTheme }) {
                   Crear mi Garaje Gratis <ArrowRight size={18} />
                 </button>
                 <button type="button" className="landing-btn landing-btn-outline landing-btn-xl" onClick={() => scrollTo('#pasaporte')}>
-                  Ver cómo funciona el Biela-Historial
+                  Ver c?mo funciona la bit?cora verificable
                 </button>
               </div>
 
               <div className="landing-trust-row">
-                <span><Check size={15} /> 100% Gratis</span>
-                <span><Check size={15} /> Funciona en cualquier teléfono</span>
+                <span><Check size={15} /> OCR de od?metro</span>
+                <span><Check size={15} /> Offline-First</span>
                 <span><Check size={15} /> Tasa BCV integrada</span>
               </div>
             </motion.div>
@@ -1489,15 +1485,15 @@ export default function LandingLobby({ session, isLightMode, toggleTheme }) {
               viewport={{ once: true, amount: 0.3 }}
               transition={{ duration: 0.55 }}
             >
-              <span className="landing-section-label">EL CARFAX DE LAS MOTOS EN VENEZUELA</span>
-              <h2>¿Vas a vender o comprar una moto usada? <em>No compres a ciegas.</em></h2>
+              <span className="landing-section-label">PASAPORTE DIGITAL ANTI-TRAMPA</span>
+              <h2>Tu historial real, <em>sin inflar kil?metros.</em></h2>
               <p>
-                Como dueño, exportas tu <strong>Hoja de Vida PDF</strong> o compartes un enlace verificable por WhatsApp. Como comprador, ves cada cambio de aceite, cada repuesto y el kilometraje certificado antes de soltar el dinero.
+                Biela combina <strong>OCR de od?metro</strong> con una <strong>regla de 3 d?as</strong> para registros verificables: solo puedes cargar datos de hoy o hasta 3 d?as atr?s, y el kilometraje no puede retroceder. El resultado es un pasaporte digital cre?ble para ti y para el pr?ximo comprador.
               </p>
               <div className="landing-passport-points">
-                <span><FileText size={17} /> PDF listo para traspaso</span>
-                <span><MessageCircle size={17} /> Enlace compartible por WhatsApp</span>
-                <span><ShieldCheck size={17} /> Odómetro y servicios verificados</span>
+                <span><Camera size={17} /> OCR de od?metro por c?mara</span>
+                <span><ShieldCheck size={17} /> Regla anti-trampa de 3 d?as</span>
+                <span><FileText size={17} /> Hoja de Vida PDF verificable</span>
               </div>
               <button type="button" className="landing-btn landing-btn-primary landing-btn-lg" onClick={() => openAuth('register')}>
                 Crear mi Biela-Historial <ArrowRight size={18} />
@@ -1511,7 +1507,7 @@ export default function LandingLobby({ session, isLightMode, toggleTheme }) {
             <div className="landing-section-heading">
               <span className="landing-section-label">ECOSISTEMA BIELA</span>
               <h2>Todo lo que tu moto necesita, en una sola app.</h2>
-              <p>De la falla en la vía al precio de reventa: cada módulo resuelve un problema real del motorizado venezolano.</p>
+              <p>Desde el diagn?stico con IA hasta el registro offline: cada m?dulo resuelve un problema real del motorizado venezolano.</p>
             </div>
 
             <div className="landing-bento">
@@ -1525,18 +1521,18 @@ export default function LandingLobby({ session, isLightMode, toggleTheme }) {
               >
                 <div className="landing-bento-top">
                   <span className="landing-bento-icon"><Bot size={21} /></span>
-                  <span className="landing-bento-tag">IA + RESCATE</span>
+                  <span className="landing-bento-tag">IA MULTIMODAL</span>
                 </div>
-                <h3>BujIA + Modo Emergencia en Vía</h3>
-                <p>Diagnóstico instantáneo por foto y pasos claros cuando estás varado. Sin cuentos, sin registrar en la bitácora durante la emergencia.</p>
+                <h3>Diagn?stico Multimodal IA</h3>
+                <p>BujIA entiende texto, foto y voz para orientarte al instante. En una emergencia te da pasos claros y te conecta con ayuda cercana.</p>
                 <div className="landing-emergency-chips">
-                  <span>Sin chispa</span>
-                  <span>Caucho espichado</span>
-                  <span>Cadena partida</span>
+                  <span>Texto</span>
+                  <span>Foto de pieza</span>
+                  <span>Voz en ruta</span>
                 </div>
                 <div className="landing-emergency-reply">
                   <span><Bot size={15} /> BujIA</span>
-                  <p>Modo Emergencia activo: revisa la bujía, luego te conecto con talleres cerca de ti.</p>
+                  <p>Env?ame una foto o dime qu? pas?. Te respondo con diagn?stico y pr?ximos pasos.</p>
                 </div>
               </motion.article>
 
@@ -1549,18 +1545,18 @@ export default function LandingLobby({ session, isLightMode, toggleTheme }) {
                 whileHover={{ y: -5 }}
               >
                 <div className="landing-bento-top">
-                  <span className="landing-bento-icon"><LifeBuoy size={21} /></span>
-                  <span className="landing-bento-tag">24/7</span>
+                  <span className="landing-bento-icon"><Fuel size={21} /></span>
+                  <span className="landing-bento-tag">BCV</span>
                 </div>
-                <h3>Tienda & Auxilio Vial 24/7</h3>
-                <p>Caucheras, grúas y repuesteras verificadas cerca de ti.</p>
+                <h3>Radar y Calculadora de Combustible</h3>
+                <p>Ubica bombas cercanas y calcula tu carga en USD o Bs con tasa BCV antes de pagar.</p>
                 <div className="landing-store-list">
-                  <span><MapPin size={14} /> Cauchera 24h · 1.2 km</span>
-                  <span><MapPin size={14} /> Repuestos · 2.8 km</span>
-                  <span><MapPin size={14} /> Grúa ligera · 4.1 km</span>
+                  <span><MapPin size={14} /> Bombas abiertas cerca de ti</span>
+                  <span><Wallet size={14} /> C?lculo USD / Bs al instante</span>
+                  <span><Navigation size={14} /> Ruta directa desde el mapa</span>
                 </div>
                 <button type="button" className="landing-bento-link" onClick={() => openAuth('register')}>
-                  Abrir directorio <ArrowRight size={15} />
+                  Ver radar <ArrowRight size={15} />
                 </button>
               </motion.article>
 
@@ -1573,14 +1569,14 @@ export default function LandingLobby({ session, isLightMode, toggleTheme }) {
                 whileHover={{ y: -5 }}
               >
                 <div className="landing-bento-top">
-                  <span className="landing-bento-icon"><Wallet size={21} /></span>
-                  <span className="landing-bento-tag">BCV</span>
+                  <span className="landing-bento-icon"><ShieldCheck size={21} /></span>
+                  <span className="landing-bento-tag">REGLA 3 D?AS</span>
                 </div>
-                <h3>Finanzas Multimoneda (USD / Bs)</h3>
-                <p>Km/L real y gasto mensual con tasa BCV integrada.</p>
+                <h3>Historial Verificable (Regla 3 D?as)</h3>
+                <p>Bit?cora anti-trampa: registros recientes, od?metro sin retrocesos y evidencia lista para tu pasaporte digital.</p>
                 <div className="landing-finance-values">
-                  <div><span>Rendimiento</span><strong>38.4 Km/L</strong></div>
-                  <div><span>Costo / km</span><strong>$0.013</strong></div>
+                  <div><span>Ventana</span><strong>Hoy / 3 d?as</strong></div>
+                  <div><span>Od?metro</span><strong>Sin retroceso</strong></div>
                 </div>
               </motion.article>
 
@@ -1593,21 +1589,42 @@ export default function LandingLobby({ session, isLightMode, toggleTheme }) {
                 whileHover={{ y: -5 }}
               >
                 <div className="landing-bento-top">
-                  <span className="landing-bento-icon"><Activity size={21} /></span>
-                  <span className="landing-bento-tag">SALUD + RADAR</span>
+                  <span className="landing-bento-icon"><WifiOff size={21} /></span>
+                  <span className="landing-bento-tag">OFFLINE-FIRST</span>
                 </div>
-                <h3>Radiografía Interactiva & Radar de Gasolina</h3>
-                <p>Desgaste real de cada pieza y reportes en vivo de bombas surtiendo en tu ciudad.</p>
+                <h3>Guantera y Operaci?n Offline</h3>
+                <p>Guarda documentos, fotos y registros aunque no tengas se?al. Biela sincroniza autom?ticamente cuando vuelve la conexi?n.</p>
                 <div className="landing-radar-content">
                   <div className="landing-health-mini">
-                    <span><Gauge size={15} /> Aceite <strong>72%</strong></span>
-                    <span><Wrench size={15} /> Cadena <strong>48%</strong></span>
-                    <span><Activity size={15} /> Frenos <strong>86%</strong></span>
+                    <span><FileText size={15} /> Documentos <strong>Listos</strong></span>
+                    <span><Camera size={15} /> Fotos <strong>Guardadas</strong></span>
+                    <span><RefreshCw size={15} /> Sync <strong>Auto</strong></span>
                   </div>
                   <div className="landing-radar-mini">
-                    <div className="landing-radar-mini-head"><Fuel size={15} /> Radar en vivo <span /></div>
-                    <p>3 bombas surtiendo cerca de ti · Dólares y Subsidiada</p>
+                    <div className="landing-radar-mini-head"><WifiOff size={15} /> Sin se?al <span /></div>
+                    <p>Tu garaje sigue funcionando y se pone al d?a al reconectar.</p>
                   </div>
+                </div>
+              </motion.article>
+
+              <motion.article
+                className="landing-bento-card landing-bento-gps"
+                initial={{ opacity: 0, y: 18 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, amount: 0.2 }}
+                transition={{ duration: 0.45, delay: 0.2 }}
+                whileHover={{ y: -5 }}
+              >
+                <div className="landing-bento-top">
+                  <span className="landing-bento-icon"><Navigation size={21} /></span>
+                  <span className="landing-bento-tag">GPS</span>
+                </div>
+                <h3>Telemetr?a y Rodadas GPS</h3>
+                <p>Mide distancia y tiempo real de tus rodadas y convierte ese recorrido en datos ?tiles para tu bit?cora.</p>
+                <div className="landing-store-list">
+                  <span><Activity size={14} /> Distancia y duraci?n en vivo</span>
+                  <span><Gauge size={14} /> Impacto real en el od?metro</span>
+                  <span><ShieldCheck size={14} /> Historial listo para auditor?a</span>
                 </div>
               </motion.article>
             </div>
@@ -1627,10 +1644,10 @@ export default function LandingLobby({ session, isLightMode, toggleTheme }) {
                 <span>UNA SOLA APP PARA CADA RUTA</span>
               </div>
               <div className="landing-impact-metrics">
-                <div><strong>24/7</strong><span>Rescate IA</span></div>
-                <div><strong>PDF</strong><span>Certificado</span></div>
+                <div><strong>100%</strong><span>Offline-First</span></div>
+                <div><strong>OCR + 3 D?as</strong><span>Regla anti-trampa</span></div>
                 <div><strong>USD / Bs</strong><span>Tasa BCV</span></div>
-                <div><strong>100%</strong><span>Gratis</span></div>
+                <div><strong>24/7</strong><span>Asistencia IA</span></div>
               </div>
             </motion.div>
           </section>

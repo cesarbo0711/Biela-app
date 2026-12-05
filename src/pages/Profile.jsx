@@ -234,9 +234,10 @@ export default function Profile({ usuario, isLightMode, toggleTheme }) {
           <Settings size={18} strokeWidth={1.8} />
           <span>Configuración de cuenta</span>
         </button>
-        <button type="button" className="btn-menu-item gpane" onClick={() => navigate('/dashboard?tour=1')}>
-          <HelpCircle size={18} strokeWidth={1.8} />
-          <span>Ver guía rápida de la app</span>
+                <button type="button" className="btn-menu-item gpane profile-guide-menu-btn" onClick={() => setGuiaOpen(true)}>
+          <BookOpen size={18} strokeWidth={1.8} />
+          <span>Gu?a del Piloto Biela</span>
+          <ChevronRight size={16} strokeWidth={1.75} className="profile-guide-menu-arrow" />
         </button>
         <button type="button" className="btn-menu-item gpane" onClick={() => setMostrarGuantera(true)}>
           <FileCheck2 size={18} strokeWidth={1.8} />
@@ -362,6 +363,8 @@ export default function Profile({ usuario, isLightMode, toggleTheme }) {
           </div>
         </div>
       )}
+
+      <GuiaPilotoModal open={guiaOpen} onClose={() => setGuiaOpen(false)} onRepeatTour={() => { setGuiaOpen(false); navigate('/dashboard?tour=1'); }} />
 
       {mostrarGuantera && (
         <div className="modal-overlay" role="presentation" onMouseDown={(evento) => {

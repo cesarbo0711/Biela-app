@@ -403,3 +403,48 @@
     font-size: 0.72rem;
   }
 }
+
+/* Guia del Piloto */
+.profile-guide-menu-btn .profile-guide-menu-arrow { margin-left: auto; color: var(--text-muted); }
+.profile-guia-modal { max-width: 640px; width: min(640px, calc(100vw - 24px)); }
+.profile-guia-subtitle { margin: 6px 0 0; font-size: 13px; color: var(--text-muted); line-height: 1.5; }
+.profile-guia-body { padding: 0 20px 20px; display: flex; flex-direction: column; gap: 14px; }
+.profile-guide-tour-btn {
+  width: 100%; display: flex; align-items: center; gap: 12px; padding: 14px 14px;
+  border-radius: 16px; border: 1px solid rgba(132,204,22,0.28); background: rgba(132,204,22,0.08);
+  color: inherit; cursor: pointer; text-align: left;
+}
+.profile-guide-tour-btn-icon {
+  width: 40px; height: 40px; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center;
+  background: rgba(132,204,22,0.14); color: #84cc16; flex-shrink: 0;
+}
+.profile-guide-tour-btn-copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
+.profile-guide-tour-btn-copy strong { font-size: 14px; font-weight: 800; color: var(--text-main); }
+.profile-guide-tour-btn-copy small { font-size: 12px; color: var(--text-muted); line-height: 1.4; }
+.profile-guia-accordions { display: flex; flex-direction: column; gap: 10px; }
+.profile-guia-item { border: 1px solid var(--glass-border); border-radius: 16px; background: rgba(255,255,255,0.02); overflow: hidden; }
+.profile-guia-item.open { border-color: rgba(132,204,22,0.24); }
+.profile-guia-item-head {
+  width: 100%; min-height: 52px; padding: 12px 14px; display: flex; align-items: center; gap: 12px;
+  background: transparent; border: none; color: var(--text-main); cursor: pointer; text-align: left;
+}
+.profile-guia-item-icon {
+  width: 34px; height: 34px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center;
+  background: var(--bg-input); color: #84cc16; flex-shrink: 0; border: 1px solid var(--glass-border);
+}
+.profile-guia-item-title { flex: 1; font-size: 14px; font-weight: 700; }
+.profile-guia-chevron { color: var(--text-muted); transition: transform .2s ease; flex-shrink: 0; }
+.profile-guia-item.open .profile-guia-chevron { transform: rotate(180deg); }
+.profile-guia-item-body { overflow: hidden; }
+.profile-guia-item-body p { margin: 0; padding: 0 14px 14px 60px; font-size: 13px; line-height: 1.7; color: var(--text-muted); }
+
+:root.light-mode .profile-guide-tour-btn { background: rgba(255,155,113,0.1); border-color: rgba(255,155,113,0.28); }
+:root.light-mode .profile-guide-tour-btn-icon { background: rgba(255,155,113,0.14); color: #d9784f; }
+:root.light-mode .profile-guia-item-icon { color: #d9784f; }
+:root.light-mode .profile-guia-item.open { border-color: rgba(255,155,113,0.28); }
+
+@media (max-width: 560px) {
+  .profile-guia-body { padding: 0 14px 16px; }
+  .profile-guia-item-body p { padding: 0 14px 14px 14px; }
+  .profile-guide-tour-btn { align-items: flex-start; }
+}

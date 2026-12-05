@@ -1,164 +1,184 @@
-import { useCallback, useEffect, useState } from 'react';
-import { ArrowLeft, ArrowRight, Check, Sparkles } from 'lucide-react';
+﻿import { useEffect, useState } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { BookOpenCheck, Camera, ChevronRight, Fuel, Sparkles, X } from 'lucide-react';
 import './AppWalkthrough.css';
 
-const PASOS = [
+const TOUR_STEPS = [
   {
-    etiqueta: 'Garaje',
-    selectors: ['.moto-card', '.moto-empty', '.dashboard-header'],
-    texto: 'Tu Garaje Vivo: Aquí ves tu moto en 3D, su estado de aceite y puedes tocarla para sentir su física táctil.',
+    id: 'garaje-ocr',
+    eyebrow: 'Garaje Digital',
+    tab: 'Garaje',
+    title: 'Tu Garaje Inteligente (OCR)',
+    description:
+      'Registra tu moto y deja que la cámara lea el odómetro por ti. Menos escritura manual, más precisión desde el primer día.',
+    bullets: ['Foto al tablero', 'Kilometraje detectado', 'Ficha lista para vender o mantener'],
+    icon: Camera,
   },
   {
-    etiqueta: 'Odómetro',
-    selectors: ['.moto-facts', '.moto-empty', '.dashboard-header'],
-    texto: 'Odómetro y Pasaporte QR: Actualiza tus kilómetros en 2 segundos o entra a la bitácora para generar el QR verificable de compra-venta.',
+    id: 'bitacora-pasaporte',
+    eyebrow: 'Confianza Biela',
+    tab: 'Bitácora',
+    title: 'Bitácora Anti-Trampa y Pasaporte',
+    description:
+      'Tus mantenimientos quedan en una bitácora verificable. Solo puedes registrar hoy o hasta 3 días atrás para proteger tu historial real.',
+    bullets: ['Regla de 3 días', 'Sin retroceso de KM', 'Pasaporte digital confiable'],
+    icon: BookOpenCheck,
   },
   {
-    etiqueta: 'Navegación',
-    selectors: ['.gdock'],
-    texto: 'Navegación Rápida: Cambia entre tu Garaje, el Radar de Gasolina en vivo y BujIA, tu mecánico virtual 24/7.',
+    id: 'radar-calculadora',
+    eyebrow: 'Ruta y Ahorro',
+    tab: 'Radar',
+    title: 'Radar y Calculadora BCV',
+    description:
+      'Encuentra gasolina cerca y calcula tu carga en USD o Bs con tasa BCV. Decide rápido antes de salir o cuando ya estás en ruta.',
+    bullets: ['Bombas cercanas', 'USD / Bs al instante', 'Ruta directa desde el mapa'],
+    icon: Fuel,
+  },
+  {
+    id: 'bujia-offline',
+    eyebrow: 'Asistente 24/7',
+    tab: 'BujIA',
+    title: 'BujIA 24/7 (Texto, Foto y Voz) + Offline',
+    description:
+      'Pide ayuda por texto, foto o voz. Si pierdes señal, Biela guarda lo importante y sincroniza cuando vuelve la conexión.',
+    bullets: ['Diagnóstico por foto/voz', 'Funciona sin señal', 'Sincronización automática'],
+    icon: Sparkles,
   },
 ];
 
-const CARD_WIDTH = 340;
-const CARD_HEIGHT = 260;
+export default function AppWalkthrough({ open, onClose, onComplete }) {
+  const [stepIndex, setStepIndex] = useState(0);
 
-function encontrarObjetivo(selectors) {
-  for (const selector of selectors) {
-    const elemento = document.querySelector(selector);
-    if (elemento) return elemento;
-  }
-  return null;
-}
+  useEffect(() => {
+    if (!open) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [open]);
 
-export default function AppWalkthrough({ onClose }) {
-  const [indice, setIndice] = useState(0);
-  const [rect, setRect] = useState(null);
-  const paso = PASOS[indice];
-  const esUltimo = indice === PASOS.length - 1;
+  useEffect(() => {
+    if (!open) return;
+    const handleKey = (event) => {
+      if (event.key === 'Escape') onClose();
+      if (event.key === 'ArrowRight') setStepIndex((current) => Math.min(current + 1, TOUR_STEPS.length - 1));
+      if (event.key === 'ArrowLeft') setStepIndex((current) => Math.max(current - 1, 0));
+    };
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, [open, onClose]);
 
-  const medir = useCallback(() => {
-    const objetivo = encontrarObjetivo(paso.selectors);
-    if (!objetivo) {
-      setRect(null);
+  if (!open) return null;
+
+  const safeIndex = Math.min(stepIndex, TOUR_STEPS.length - 1);
+  const step = TOUR_STEPS[safeIndex];
+  const Icon = step.icon;
+  const isLast = safeIndex === TOUR_STEPS.length - 1;
+  const progress = ((safeIndex + 1) / TOUR_STEPS.length) * 100;
+
+  const handleNext = () => {
+    if (isLast) {
+      onComplete();
       return;
     }
-    const bounds = objetivo.getBoundingClientRect();
-    setRect({
-      top: bounds.top,
-      left: bounds.left,
-      width: bounds.width,
-      height: bounds.height,
-    });
-  }, [paso]);
-
-  useEffect(() => {
-    let activo = true;
-    const medirActivo = () => {
-      if (activo) medir();
-    };
-    const frame = requestAnimationFrame(medirActivo);
-    window.addEventListener('resize', medirActivo);
-    window.addEventListener('scroll', medirActivo, true);
-    return () => {
-      activo = false;
-      cancelAnimationFrame(frame);
-      window.removeEventListener('resize', medirActivo);
-      window.removeEventListener('scroll', medirActivo, true);
-    };
-  }, [medir]);
-
-  useEffect(() => {
-    const manejarTecla = (event) => {
-      if (event.key === 'Escape') onClose?.(false);
-    };
-    window.addEventListener('keydown', manejarTecla);
-    return () => window.removeEventListener('keydown', manejarTecla);
-  }, [onClose]);
-
-  const anchoVentana = window.innerWidth;
-  const altoVentana = window.innerHeight;
-  const centroObjetivo = rect ? rect.left + rect.width / 2 : anchoVentana / 2;
-  const left = Math.max(
-    12,
-    Math.min(centroObjetivo - CARD_WIDTH / 2, anchoVentana - CARD_WIDTH - 12),
-  );
-  const espacioAbajo = rect ? altoVentana - (rect.top + rect.height) : altoVentana;
-  const colocarArriba = Boolean(rect) && espacioAbajo < CARD_HEIGHT + 24 && rect.top > CARD_HEIGHT;
-  const top = colocarArriba
-    ? Math.max(12, rect.top - CARD_HEIGHT - 14)
-    : Math.min(
-      Math.max(12, (rect?.top ?? altoVentana / 2) + (rect?.height ?? 0) + 14),
-      altoVentana - CARD_HEIGHT - 12,
-    );
-  const flechaX = Math.max(18, Math.min(centroObjetivo - left, CARD_WIDTH - 18));
+    setStepIndex((current) => Math.min(current + 1, TOUR_STEPS.length - 1));
+  };
 
   return (
-    <div className="aw-overlay" role="dialog" aria-modal="true" aria-label="Guía rápida de Biela">
-      {rect && (
-        <div
-          className="aw-spotlight"
-          style={{
-            top: `${rect.top - 5}px`,
-            left: `${rect.left - 5}px`,
-            width: `${rect.width + 10}px`,
-            height: `${rect.height + 10}px`,
-          }}
-          aria-hidden="true"
-        />
-      )}
-
-      <article
-        className={`aw-card ${colocarArriba ? 'is-above' : 'is-below'}`}
-        style={{ top: `${top}px`, left: `${left}px`, '--aw-arrow-x': `${flechaX}px` }}
+    <AnimatePresence>
+      <motion.div
+        className="biela-tour-overlay"
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        exit={{ opacity: 0 }}
+        onClick={onClose}
       >
-        <span className="aw-arrow" aria-hidden="true" />
-
-        <div className="aw-card-head">
-          <span className="aw-step">{indice + 1} / {PASOS.length}</span>
-          <span className="aw-topic"><Sparkles size={12} strokeWidth={2.2} /> {paso.etiqueta}</span>
-        </div>
-
-        <p className="aw-text">{paso.texto}</p>
-
-        <div className="aw-tabs" aria-label="Pasos de la guía">
-          {PASOS.map((item, posicion) => (
-            <button
-              key={item.etiqueta}
-              type="button"
-              className={`aw-tab${posicion === indice ? ' is-active' : ''}`}
-              onClick={() => setIndice(posicion)}
-              aria-current={posicion === indice ? 'step' : undefined}
-            >
-              {item.etiqueta}
-            </button>
-          ))}
-        </div>
-
-        <div className="aw-actions">
-          <button type="button" className="aw-skip" onClick={() => onClose?.(false)}>
-            Saltar
-          </button>
-          <div className="aw-nav">
-            <button
-              type="button"
-              className="aw-previous"
-              onClick={() => setIndice((actual) => Math.max(0, actual - 1))}
-              disabled={indice === 0}
-            >
-              <ArrowLeft size={14} /> Anterior
-            </button>
-            <button
-              type="button"
-              className="aw-next"
-              onClick={() => (esUltimo ? onClose?.(true) : setIndice((actual) => actual + 1))}
-            >
-              {esUltimo ? '¡Entendido!' : 'Siguiente'}
-              {esUltimo ? <Check size={15} strokeWidth={2.5} /> : <ArrowRight size={15} strokeWidth={2.5} />}
+        <motion.div
+          className="biela-tour-card"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Guía rápida de Biela"
+          initial={{ opacity: 0, y: 20, scale: 0.98 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          exit={{ opacity: 0, y: 14, scale: 0.98 }}
+          transition={{ type: 'spring', stiffness: 320, damping: 28 }}
+          onClick={(event) => event.stopPropagation()}
+        >
+          <div className="biela-tour-top">
+            <div className="biela-tour-brand">
+              <span className="biela-tour-badge">Guía rápida</span>
+              <span className="biela-tour-step-count tabular-nums">{safeIndex + 1}/{TOUR_STEPS.length}</span>
+            </div>
+            <button type="button" className="biela-tour-close" onClick={onClose} aria-label="Cerrar guía">
+              <X size={18} strokeWidth={1.75} />
             </button>
           </div>
-        </div>
-      </article>
-    </div>
+
+          <div className="biela-tour-tabs" role="tablist" aria-label="Pasos de la guía">
+            {TOUR_STEPS.map((item, index) => {
+              const TabIcon = item.icon;
+              const active = index === safeIndex;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  className={`biela-tour-tab ${active ? 'active' : ''}`}
+                  onClick={() => setStepIndex(index)}
+                >
+                  <TabIcon size={14} strokeWidth={1.75} />
+                  <span>{item.tab}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="biela-tour-progress" aria-hidden="true">
+            <span className="biela-tour-progress-bar" style={{ width: `${progress}%` }} />
+          </div>
+
+          <div className="biela-tour-content">
+            <div className="biela-tour-icon-wrap" aria-hidden="true">
+              <Icon size={28} strokeWidth={1.75} />
+            </div>
+            <span className="biela-tour-eyebrow">{step.eyebrow}</span>
+            <h2 className="biela-tour-title">{step.title}</h2>
+            <p className="biela-tour-description">{step.description}</p>
+
+            <div className="biela-tour-bullets">
+              {step.bullets.map((bullet) => (
+                <span key={bullet} className="biela-tour-bullet">
+                  <span className="biela-tour-bullet-dot" aria-hidden="true" />
+                  {bullet}
+                </span>
+              ))}
+            </div>
+          </div>
+
+          <div className="biela-tour-footer">
+            <button type="button" className="biela-tour-skip" onClick={onClose}>
+              Omitir
+            </button>
+
+            <div className="biela-tour-actions">
+              <button
+                type="button"
+                className="biela-tour-secondary"
+                onClick={() => setStepIndex((current) => Math.max(current - 1, 0))}
+                disabled={safeIndex === 0}
+              >
+                Atrás
+              </button>
+              <button type="button" className="biela-tour-primary" onClick={handleNext}>
+                <span>{isLast ? 'Entrar al Garaje' : 'Siguiente'}</span>
+                <ChevronRight size={17} strokeWidth={1.75} />
+              </button>
+            </div>
+          </div>
+        </motion.div>
+      </motion.div>
+    </AnimatePresence>
   );
 }
