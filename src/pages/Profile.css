@@ -404,47 +404,255 @@
   }
 }
 
-/* Guia del Piloto */
-.profile-guide-menu-btn .profile-guide-menu-arrow { margin-left: auto; color: var(--text-muted); }
-.profile-guia-modal { max-width: 640px; width: min(640px, calc(100vw - 24px)); }
-.profile-guia-subtitle { margin: 6px 0 0; font-size: 13px; color: var(--text-muted); line-height: 1.5; }
-.profile-guia-body { padding: 0 20px 20px; display: flex; flex-direction: column; gap: 14px; }
-.profile-guide-tour-btn {
-  width: 100%; display: flex; align-items: center; gap: 12px; padding: 14px 14px;
-  border-radius: 16px; border: 1px solid rgba(132,204,22,0.28); background: rgba(132,204,22,0.08);
-  color: inherit; cursor: pointer; text-align: left;
+/* Guia del Piloto Biela */
+.profile-guide-menu-btn .profile-guide-menu-arrow {
+  margin-left: auto;
+  color: var(--text-muted);
 }
-.profile-guide-tour-btn-icon {
-  width: 40px; height: 40px; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center;
-  background: rgba(132,204,22,0.14); color: #84cc16; flex-shrink: 0;
-}
-.profile-guide-tour-btn-copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
-.profile-guide-tour-btn-copy strong { font-size: 14px; font-weight: 800; color: var(--text-main); }
-.profile-guide-tour-btn-copy small { font-size: 12px; color: var(--text-muted); line-height: 1.4; }
-.profile-guia-accordions { display: flex; flex-direction: column; gap: 10px; }
-.profile-guia-item { border: 1px solid var(--glass-border); border-radius: 16px; background: rgba(255,255,255,0.02); overflow: hidden; }
-.profile-guia-item.open { border-color: rgba(132,204,22,0.24); }
-.profile-guia-item-head {
-  width: 100%; min-height: 52px; padding: 12px 14px; display: flex; align-items: center; gap: 12px;
-  background: transparent; border: none; color: var(--text-main); cursor: pointer; text-align: left;
-}
-.profile-guia-item-icon {
-  width: 34px; height: 34px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center;
-  background: var(--bg-input); color: #84cc16; flex-shrink: 0; border: 1px solid var(--glass-border);
-}
-.profile-guia-item-title { flex: 1; font-size: 14px; font-weight: 700; }
-.profile-guia-chevron { color: var(--text-muted); transition: transform .2s ease; flex-shrink: 0; }
-.profile-guia-item.open .profile-guia-chevron { transform: rotate(180deg); }
-.profile-guia-item-body { overflow: hidden; }
-.profile-guia-item-body p { margin: 0; padding: 0 14px 14px 60px; font-size: 13px; line-height: 1.7; color: var(--text-muted); }
 
-:root.light-mode .profile-guide-tour-btn { background: rgba(255,155,113,0.1); border-color: rgba(255,155,113,0.28); }
-:root.light-mode .profile-guide-tour-btn-icon { background: rgba(255,155,113,0.14); color: #d9784f; }
-:root.light-mode .profile-guia-item-icon { color: #d9784f; }
-:root.light-mode .profile-guia-item.open { border-color: rgba(255,155,113,0.28); }
+.profile-guia-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 99999;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 0;
+  background: rgba(0, 0, 0, 0.8);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.profile-guia-modal {
+  width: 100%;
+  max-width: 520px;
+  max-height: 88dvh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--glass-border);
+  border-bottom: none;
+  border-radius: 24px 24px 0 0;
+  background: var(--bg-surface);
+  color: var(--text-main);
+  box-shadow: 0 -18px 60px rgba(0, 0, 0, 0.35);
+}
+
+.profile-guia-head {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 18px 18px 14px;
+  border-bottom: 1px solid var(--glass-border);
+}
+
+.profile-guia-head-copy { min-width: 0; }
+
+.profile-guia-head h3 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 850;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+.profile-guia-subtitle {
+  margin: 6px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+.profile-guia-close {
+  width: 40px;
+  height: 40px;
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  border: 1px solid var(--glass-border);
+  background: var(--bg-input);
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.profile-guia-close:hover { color: var(--text-main); }
+
+.profile-guia-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 16px 18px calc(24px + env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.profile-guide-tour-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px;
+  border-radius: 16px;
+  border: 1px solid rgba(132, 204, 22, 0.28);
+  background: rgba(132, 204, 22, 0.08);
+  color: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+
+.profile-guide-tour-btn-icon {
+  width: 40px;
+  height: 40px;
+  flex: 0 0 auto;
+  border-radius: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(132, 204, 22, 0.14);
+  color: #84cc16;
+}
+
+.profile-guide-tour-btn-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.profile-guide-tour-btn-copy strong {
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--text-main);
+}
+
+.profile-guide-tour-btn-copy small {
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--text-muted);
+}
+
+.profile-guia-accordions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.profile-guia-item {
+  border: 1px solid var(--glass-border);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.02);
+  overflow: hidden;
+}
+
+.profile-guia-item.open {
+  border-color: rgba(132, 204, 22, 0.24);
+}
+
+.profile-guia-item-head {
+  width: 100%;
+  min-height: 52px;
+  padding: 12px 14px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: transparent;
+  border: none;
+  color: var(--text-main);
+  cursor: pointer;
+  text-align: left;
+}
+
+.profile-guia-item-icon {
+  width: 34px;
+  height: 34px;
+  flex: 0 0 auto;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg-input);
+  color: #84cc16;
+  border: 1px solid var(--glass-border);
+}
+
+.profile-guia-item-title {
+  flex: 1;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.profile-guia-chevron {
+  flex: 0 0 auto;
+  color: var(--text-muted);
+  transition: transform 0.2s ease;
+}
+
+.profile-guia-item.open .profile-guia-chevron {
+  transform: rotate(180deg);
+}
+
+.profile-guia-item-body {
+  overflow: hidden;
+}
+
+.profile-guia-item-body p {
+  margin: 0;
+  padding: 0 14px 14px 60px;
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--text-muted);
+}
+
+.light-mode .profile-guide-tour-btn,
+body.light-mode .profile-guide-tour-btn {
+  background: rgba(255, 155, 113, 0.1);
+  border-color: rgba(255, 155, 113, 0.28);
+}
+
+.light-mode .profile-guide-tour-btn-icon,
+body.light-mode .profile-guide-tour-btn-icon {
+  background: rgba(255, 155, 113, 0.14);
+  color: #d9784f;
+}
+
+.light-mode .profile-guia-item-icon,
+body.light-mode .profile-guia-item-icon {
+  color: #d9784f;
+}
+
+.light-mode .profile-guia-item.open,
+body.light-mode .profile-guia-item.open {
+  border-color: rgba(255, 155, 113, 0.28);
+}
+
+@media (min-width: 640px) {
+  .profile-guia-overlay {
+    align-items: center;
+    padding: 16px;
+  }
+
+  .profile-guia-modal {
+    border-radius: 24px;
+    border-bottom: 1px solid var(--glass-border);
+  }
+}
 
 @media (max-width: 560px) {
-  .profile-guia-body { padding: 0 14px 16px; }
-  .profile-guia-item-body p { padding: 0 14px 14px 14px; }
-  .profile-guide-tour-btn { align-items: flex-start; }
+  .profile-guia-body {
+    padding: 14px 14px calc(22px + env(safe-area-inset-bottom));
+  }
+
+  .profile-guia-item-body p {
+    padding: 0 14px 14px 14px;
+  }
+
+  .profile-guide-tour-btn {
+    align-items: flex-start;
+  }
 }

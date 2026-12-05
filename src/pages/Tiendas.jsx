@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   ArrowUpRight,
   BadgeCheck,
@@ -10,6 +11,8 @@ import {
   Store,
   Wrench,
   X,
+  Eye,
+  ArrowLeft,
 } from 'lucide-react';
 import { supabase } from '../supabase';
 import { TiendasSkeleton } from '../components/BielaSkeletons.jsx';
@@ -128,7 +131,7 @@ function tonoCategoria(categoria) {
   return `tiendas-tone-${normalizar(categoria).replace(/[^a-z]/gi, '')}`;
 }
 
-export default function Tiendas() {
+function TiendasCatalogoCompleto() {
   const [comercios, setComercios] = useState([]);
   const [busqueda, setBusqueda] = useState('');
   const [categoria, setCategoria] = useState('Todas');
@@ -497,6 +500,79 @@ export default function Tiendas() {
           </form>
         </div>
       )}
+    </main>
+  );
+}
+
+export default function Tiendas() {
+  const navigate = useNavigate();
+  const [esAdmin, setEsAdmin] = useState(false);
+  const [verCatalogo, setVerCatalogo] = useState(false);
+
+  useEffect(() => {
+    let mounted = true;
+    (async () => {
+      try {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (!user) return;
+        const { data: perfil } = await supabase.from('perfiles').select('es_admin').eq('id', user.id).maybeSingle();
+        if (mounted) setEsAdmin(perfil?.es_admin === true);
+      } catch {
+        /* sin acceso admin */
+      }
+    })();
+    return () => { mounted = false; };
+  }, []);
+
+  if (verCatalogo && esAdmin) {
+    return (
+      <div className="tiendas-page">
+        <div className="mx-auto w-full max-w-3xl px-4 pt-4">
+          <button type="button" className="tiendas-preview-toggle" onClick={() => setVerCatalogo(false)}>
+            <ArrowLeft size={14} strokeWidth={1.75} />
+            Volver a vista Pr?ximamente
+          </button>
+        </div>
+        <TiendasCatalogoCompleto />
+      </div>
+    );
+  }
+
+  const waPostulacion = 'https://wa.me/?text=' + encodeURIComponent('Hola Biela, quiero postular mi taller/comercio para el Directorio Verificado. Mi negocio es: ');
+
+  return (
+    <main className="tiendas-page biela-fade-in mx-auto flex min-h-[calc(100dvh-96px)] w-full max-w-3xl items-center justify-center px-4 pt-6 pb-28 text-[var(--text-main)]">
+      <section className="tiendas-coming-soon gpane">
+        {esAdmin && (
+          <button type="button" className="tiendas-admin-preview" onClick={() => setVerCatalogo(true)}>
+            <Eye size={14} strokeWidth={1.75} />
+            Vista previa cat?logo (Admin)
+          </button>
+        )}
+
+        <div className="tiendas-coming-icon">
+          <Store size={28} strokeWidth={1.5} />
+          <span className="tiendas-coming-icon-sub"><Wrench size={14} strokeWidth={1.75} /></span>
+        </div>
+
+        <span className="tiendas-eyebrow">Directorio de Aliados</span>
+        <h1 className="tiendas-coming-title">Directorio Verificado en Camino</h1>
+        <p className="tiendas-coming-copy">
+          Estamos validando personalmente cada venta de repuestos, cauchera y taller mec?nico en tu zona antes de abrir el directorio p?blico, para garantizarte contactos reales y confiables.
+        </p>
+
+        <div className="tiendas-coming-actions">
+          <button type="button" className="tiendas-coming-primary" onClick={() => navigate('/dashboard')}>
+            Volver al Garaje
+          </button>
+          <a href={waPostulacion} target="_blank" rel="noopener noreferrer" className="tiendas-coming-secondary">
+            <MessageCircle size={16} strokeWidth={1.75} />
+            Postular mi negocio
+          </a>
+        </div>
+
+        <p className="tiendas-coming-note">Pr?ximamente disponible con aliados verificados por Biela.</p>
+      </section>
     </main>
   );
 }

@@ -20,13 +20,161 @@ function esOrdenDeRegistroExplicita(texto) {
   return (imperativo && !duda) || (pasadoConKm && !duda);
 }
 
+async function procesarReportesWhatsapp({ textoWhatsapp, estacionesDisponibles, apiKey, modelo, baseUrl }) {
+  const estaciones = Array.isArray(estacionesDisponibles) ? estacionesDisponibles.slice(0, 300) : [];
+  const texto = String(textoWhatsapp || '').trim().slice(0, 18000);
+  if (!texto) return { estaciones: [], estaciones_no_encontradas: [], precios_motos: [], comercios_detectados: [] };
+
+  const systemPrompt = `Eres un analista de inteligencia comunitaria para Biela (Venezuela). Analizas mensajes de WhatsApp de motorizados.
+
+ESTACIONES REGISTRADAS (usa SOLO estos IDs para coincidencias de estaciones):
+${JSON.stringify(estaciones)}
+
+TAREAS:
+1) Detectar estado de estaciones de servicio mencionadas.
+2) Extraer precios reales de MOTOS EN VENTA cuando el mensaje lo indique claramente (marca/modelo/a?o/precio). Si falta un dato, usa null.
+3) Detectar caucheras/talleres/repuestos recomendados en el chat para guardarlos como comercios.
+
+REGLAS IMPORTANTES:
+- IGNORA POR COMPLETO mensajes sobre polic?a, alcabalas, puntos de control, retenes, multas o operativos.
+- Haz matching inteligente entre apodos y estaciones registradas (ej. "la de las palmas", "terminal", "texaco", "la del centro").
+- Solo usa evidencia clara. Si el mismo lugar aparece varias veces, usa el mensaje m?s reciente.
+- No inventes IDs. estacion_id debe ser UUID exacto de la lista o no incluirlo en estaciones.
+- estado_actual permitido: "Surtiendo" | "Cerrada" | "Solo Gasoil" | "Sin gasolina".
+- nivel_cola permitido: "Sin cola" | "Cola corta" | "Cola larga" | "Sin info".
+- categoria de comercio permitida: "Cauchera" | "Taller" | "Repuestos".
+- resumen_evidencia m?ximo 80 caracteres. hora_mensaje: "14:20" o "Hoy".
+
+RESPONDE ?NICA Y EXCLUSIVAMENTE con JSON v?lido, sin markdown, con esta estructura exacta:
+{
+  "estaciones": [
+    {
+      "estacion_id": "uuid-exacto-de-estacionesDisponibles",
+      "nombre_estacion": "Nombre oficial",
+      "estado_actual": "Surtiendo",
+      "nivel_cola": "Sin info",
+      "hora_mensaje": "Hoy",
+      "resumen_evidencia": "Cita corta max 80 chars"
+    }
+  ],
+  "estaciones_no_encontradas": [
+    {
+      "nombre_mencionado": "Nombre en chat",
+      "estado_detectado": "Surtiendo",
+      "nota": "Contexto breve"
+    }
+  ],
+  "precios_motos": [
+    {
+      "marca": "Ej. Bera",
+      "modelo": "Ej. SBR",
+      "year": 2023,
+      "precio_usd": 750,
+      "kilometraje": 12000,
+      "condicion_nota": "Breve detalle del estado o papeles"
+    }
+  ],
+  "comercios_detectados": [
+    {
+      "nombre": "Nombre de cauchera o taller",
+      "categoria": "Cauchera",
+      "direccion": "Referencia de ubicaci?n",
+      "telefono_whatsapp": "N?mero si aparece o vac?o"
+    }
+  ]
+}`;
+
+  const response = await fetch(`${baseUrl}/chat/completions`, {
+    method: 'POST',
+    headers: {
+      'Authorization': `Bearer ${apiKey}`,
+      'Content-Type': 'application/json',
+      'HTTP-Referer': 'https://biela-app.vercel.app',
+      'X-Title': 'Biela App',
+    },
+    body: JSON.stringify({
+      model: modelo,
+      messages: [
+        { role: 'system', content: systemPrompt },
+        { role: 'user', content: `Analiza estos mensajes de WhatsApp y devuelve SOLO el JSON solicitado:\n\n${texto}` },
+      ],
+      max_tokens: 2200,
+      temperature: 0.1,
+      response_format: { type: 'json_object' },
+    }),
+  });
+
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error?.message || 'Error al consultar la IA para WhatsApp');
+
+  let textoCrudo = data.choices?.[0]?.message?.content || '{}';
+  textoCrudo = textoCrudo.replace(/```json/g, '').replace(/```/g, '').trim();
+  let parsed;
+  try { parsed = JSON.parse(textoCrudo); } catch { parsed = {}; }
+
+  const idsValidos = new Set(estaciones.map((e) => e.id));
+  const estados = new Set(['Surtiendo', 'Cerrada', 'Solo Gasoil', 'Sin gasolina']);
+  const colas = new Set(['Sin cola', 'Cola corta', 'Cola larga', 'Sin info']);
+  const catsComercio = new Set(['Cauchera', 'Taller', 'Repuestos']);
+
+  const estacionesOut = Array.isArray(parsed?.estaciones)
+    ? parsed.estaciones
+      .filter((item) => item && idsValidos.has(item.estacion_id) && estados.has(item.estado_actual))
+      .map((item) => ({
+        estacion_id: item.estacion_id,
+        nombre_estacion: String(item.nombre_estacion || estaciones.find((e) => e.id === item.estacion_id)?.nombre || 'Estaci?n').slice(0, 120),
+        estado_actual: item.estado_actual,
+        nivel_cola: colas.has(item.nivel_cola) ? item.nivel_cola : 'Sin info',
+        hora_mensaje: String(item.hora_mensaje || 'Hoy').slice(0, 40),
+        resumen_evidencia: String(item.resumen_evidencia || '').slice(0, 80),
+      }))
+    : [];
+
+  const estacionesNoEncontradas = Array.isArray(parsed?.estaciones_no_encontradas)
+    ? parsed.estaciones_no_encontradas.filter((i) => i && i.nombre_mencionado).map((item) => ({
+      nombre_mencionado: String(item.nombre_mencionado).slice(0, 120),
+      estado_detectado: estados.has(item.estado_detectado) ? item.estado_detectado : 'Sin gasolina',
+      nota: String(item.nota || '').slice(0, 120),
+    })) : [];
+
+  const preciosMotos = Array.isArray(parsed?.precios_motos)
+    ? parsed.precios_motos.filter((i) => i && (i.marca || i.modelo) && Number(i.precio_usd) > 0).map((item) => ({
+      marca: String(item.marca || '').slice(0, 60),
+      modelo: String(item.modelo || '').slice(0, 80),
+      year: Number.isFinite(Number(item.year)) ? Number(item.year) : null,
+      precio_usd: Number(item.precio_usd),
+      kilometraje: Number.isFinite(Number(item.kilometraje)) ? Number(item.kilometraje) : null,
+      condicion_nota: String(item.condicion_nota || '').slice(0, 160),
+    })) : [];
+
+  const comerciosDetectados = Array.isArray(parsed?.comercios_detectados)
+    ? parsed.comercios_detectados.filter((i) => i && i.nombre).map((item) => ({
+      nombre: String(item.nombre).slice(0, 120),
+      categoria: catsComercio.has(item.categoria) ? item.categoria : 'Taller',
+      direccion: String(item.direccion || '').slice(0, 160),
+      telefono_whatsapp: String(item.telefono_whatsapp || '').replace(/[^d+]/g, '').slice(0, 20),
+    })) : [];
+
+  return { estaciones: estacionesOut, estaciones_no_encontradas: estacionesNoEncontradas, precios_motos: preciosMotos, comercios_detectados: comerciosDetectados };
+}
+
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
-    return res.status(405).json({ error: 'Método no permitido' });
+    return res.status(405).json({ error: 'M?todo no permitido' });
   }
 
   try {
-    const { promptUsuario, contextoVehiculo, historial, imagenBase64, nombreUsuario, motoId, esEmergencia, analisisMotor } = req.body;
+    const body = req.body || {};
+    const { accion, textoWhatsapp, estacionesDisponibles, promptUsuario, contextoVehiculo, historial, imagenBase64, nombreUsuario, motoId, esEmergencia, analisisMotor } = body;
+
+    if (accion === 'procesar_whatsapp') {
+      const apiKey = process.env.OPENROUTER_API_KEY;
+      const modelo = process.env.OPENROUTER_MODEL || 'openrouter/free';
+      const baseUrl = process.env.OPENROUTER_BASE_URL || 'https://openrouter.ai/api/v1';
+      if (!apiKey) return res.status(500).json({ error: 'Falta configurar OPENROUTER_API_KEY en Vercel' });
+      const resultado = await procesarReportesWhatsapp({ textoWhatsapp, estacionesDisponibles, apiKey, modelo, baseUrl });
+      return res.status(200).json(resultado);
+    }
     const modoEmergencia = esEmergencia === true;
 
     const apiKey = process.env.OPENROUTER_API_KEY;

@@ -33,8 +33,17 @@ function estadoEstacion(estacion) {
 export default function Dashboard({ usuario }) {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const tourSolicitado = searchParams.get('tour') === '1';
-  const [showTour, setShowTour] = useState(() => tourSolicitado && Boolean(usuario?.id));
+  const tutorialSolicitado =
+    searchParams.get('tutorial') === '1' || searchParams.get('tour') === '1';
+  const [showTour, setShowTour] = useState(() => {
+    if (!usuario?.id) return false;
+    if (tutorialSolicitado) return true;
+    try {
+      return localStorage.getItem('biela_forzar_tutorial') === 'true';
+    } catch {
+      return false;
+    }
+  });
   const [motos, setMotos] = useState([]);
   const [servicios, setServicios] = useState([]);
   const [estaciones, setEstaciones] = useState([]);
@@ -56,13 +65,26 @@ export default function Dashboard({ usuario }) {
       }
     };
 
-    if (tourSolicitado) {
+    let forzar = false;
+    try {
+      forzar = localStorage.getItem('biela_forzar_tutorial') === 'true';
+    } catch {
+      /* almacenamiento no disponible */
+    }
+
+    if (tutorialSolicitado || forzar) {
+      try {
+        localStorage.removeItem('biela_forzar_tutorial');
+      } catch {
+        /* almacenamiento no disponible */
+      }
       const frame = requestAnimationFrame(() => {
         if (activo) setShowTour(true);
       });
       return () => {
         activo = false;
         cancelAnimationFrame(frame);
+        if (temporizador) window.clearTimeout(temporizador);
       };
     }
 
@@ -100,7 +122,7 @@ export default function Dashboard({ usuario }) {
       activo = false;
       if (temporizador) window.clearTimeout(temporizador);
     };
-  }, [usuario?.id, tourSolicitado]);
+  }, [usuario?.id, tutorialSolicitado]);
 
   const cargarDatos = useCallback(async () => {
     await Promise.resolve();
@@ -207,7 +229,7 @@ export default function Dashboard({ usuario }) {
       console.error('Error guardando guía rápida:', err);
     }
 
-    if (tourSolicitado) setSearchParams({}, { replace: true });
+    if (tutorialSolicitado) setSearchParams({}, { replace: true });
   };
 
   const cerrarBienvenida = () => {
@@ -382,7 +404,7 @@ export default function Dashboard({ usuario }) {
         </div>
       </main>
 
-      {showTour && <AppWalkthrough onClose={finalizarTour} />}
+      <AppWalkthrough open={showTour} onClose={finalizarTour} onComplete={finalizarTour} />
     </div>
   );
 }

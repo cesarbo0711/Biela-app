@@ -13,6 +13,7 @@ import Profile from './pages/Profile';
 import LandingLobby from './pages/LandingLobby';
 import PublicVehicleHistory from './pages/PublicVehicleHistory';
 import TelemetriaRodada from './pages/TelemetriaRodada';
+import AdminPanel from './pages/AdminPanel';
 
 function AppContent({ session, isLightMode, toggleTheme }) {
   const location = useLocation();
@@ -46,6 +47,7 @@ function AppContent({ session, isLightMode, toggleTheme }) {
                     />
                   }
                 />
+                <Route path="/admin" element={<AdminPanel />} />
                 <Route path="*" element={<Navigate to="/dashboard" replace />} />
               </>
             ) : (

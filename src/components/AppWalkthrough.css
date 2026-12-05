@@ -1,21 +1,22 @@
 ﻿.biela-tour-overlay {
   position: fixed;
   inset: 0;
-  z-index: 1300;
+  z-index: 99999;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: max(14px, env(safe-area-inset-top)) 14px calc(92px + env(safe-area-inset-bottom));
-  background: rgba(5, 5, 5, 0.72);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  padding: 16px;
+  background: rgba(5, 5, 5, 0.78);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
 }
 
 .biela-tour-card {
   width: min(560px, 100%);
-  max-height: calc(100dvh - 120px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  max-height: min(88dvh, 720px);
   overflow-y: auto;
   overflow-x: hidden;
+  overscroll-behavior: contain;
   border-radius: 28px;
   border: 1px solid rgba(255, 255, 255, 0.08);
   background: linear-gradient(180deg, rgba(24, 24, 24, 0.98) 0%, rgba(10, 10, 10, 0.98) 100%);
@@ -57,6 +58,7 @@
   font-size: 12px;
   font-weight: 700;
   color: rgba(255, 255, 255, 0.62);
+  font-variant-numeric: tabular-nums;
 }
 
 .biela-tour-close {
@@ -263,62 +265,124 @@
   box-shadow: 0 10px 24px rgba(132, 204, 22, 0.2);
 }
 
-.biela-tour-primary:hover { background: #a3e635; }
-.biela-tour-primary:active { transform: scale(0.98); }
+.biela-tour-primary:hover {
+  background: #a3e635;
+}
+
+.biela-tour-primary:active {
+  transform: scale(0.98);
+}
 
 /* Light mode */
-body:not(.dark-mode) .biela-tour-overlay { background: rgba(48, 42, 36, 0.28); }
-body:not(.dark-mode) .biela-tour-card {
+body.light-mode .biela-tour-overlay,
+.light-mode .biela-tour-overlay {
+  background: rgba(48, 42, 36, 0.32);
+}
+
+body.light-mode .biela-tour-card,
+.light-mode .biela-tour-card {
   background: linear-gradient(180deg, #ffffff 0%, #fcf9f5 100%);
   border-color: rgba(75, 63, 53, 0.1);
   box-shadow: 0 24px 60px rgba(75, 63, 53, 0.16);
   color: #3d342c;
 }
-body:not(.dark-mode) .biela-tour-badge {
+
+body.light-mode .biela-tour-badge,
+.light-mode .biela-tour-badge {
   background: rgba(255, 155, 113, 0.12);
   border-color: rgba(255, 155, 113, 0.24);
   color: #c96a43;
 }
-body:not(.dark-mode) .biela-tour-step-count { color: #7a6a5a; }
-body:not(.dark-mode) .biela-tour-close {
+
+body.light-mode .biela-tour-step-count,
+.light-mode .biela-tour-step-count {
+  color: #7a6a5a;
+}
+
+body.light-mode .biela-tour-close,
+.light-mode .biela-tour-close {
   background: #f3ede7;
   border-color: rgba(75, 63, 53, 0.1);
   color: #5c4f43;
 }
-body:not(.dark-mode) .biela-tour-tab {
+
+body.light-mode .biela-tour-tab,
+.light-mode .biela-tour-tab {
   background: #f6f1ec;
   border-color: rgba(75, 63, 53, 0.08);
   color: #7a6a5a;
 }
-body:not(.dark-mode) .biela-tour-tab.active {
+
+body.light-mode .biela-tour-tab.active,
+.light-mode .biela-tour-tab.active {
   background: rgba(255, 155, 113, 0.14);
   border-color: rgba(255, 155, 113, 0.35);
   color: #b85f3b;
 }
-body:not(.dark-mode) .biela-tour-progress { background: rgba(75, 63, 53, 0.1); }
-body:not(.dark-mode) .biela-tour-progress-bar { background: linear-gradient(90deg, #ff9b71 0%, #ffc4a8 100%); }
-body:not(.dark-mode) .biela-tour-icon-wrap {
+
+body.light-mode .biela-tour-progress,
+.light-mode .biela-tour-progress {
+  background: rgba(75, 63, 53, 0.1);
+}
+
+body.light-mode .biela-tour-progress-bar,
+.light-mode .biela-tour-progress-bar {
+  background: linear-gradient(90deg, #ff9b71 0%, #ffc4a8 100%);
+}
+
+body.light-mode .biela-tour-icon-wrap,
+.light-mode .biela-tour-icon-wrap {
   background: rgba(255, 155, 113, 0.12);
   border-color: rgba(255, 155, 113, 0.24);
   color: #d9784f;
 }
-body:not(.dark-mode) .biela-tour-eyebrow { color: #d9784f; }
-body:not(.dark-mode) .biela-tour-title { color: #2f2a25; }
-body:not(.dark-mode) .biela-tour-description { color: #6f6257; }
-body:not(.dark-mode) .biela-tour-bullet {
+
+body.light-mode .biela-tour-eyebrow,
+.light-mode .biela-tour-eyebrow {
+  color: #d9784f;
+}
+
+body.light-mode .biela-tour-title,
+.light-mode .biela-tour-title {
+  color: #2f2a25;
+}
+
+body.light-mode .biela-tour-description,
+.light-mode .biela-tour-description {
+  color: #6f6257;
+}
+
+body.light-mode .biela-tour-bullet,
+.light-mode .biela-tour-bullet {
   background: #f6f1ec;
   border-color: rgba(75, 63, 53, 0.08);
   color: #5c4f43;
 }
-body:not(.dark-mode) .biela-tour-bullet-dot { background: #ff9b71; }
-body:not(.dark-mode) .biela-tour-footer { border-top-color: rgba(75, 63, 53, 0.1); }
-body:not(.dark-mode) .biela-tour-skip { color: #7a6a5a; }
-body:not(.dark-mode) .biela-tour-secondary {
+
+body.light-mode .biela-tour-bullet-dot,
+.light-mode .biela-tour-bullet-dot {
+  background: #ff9b71;
+}
+
+body.light-mode .biela-tour-footer,
+.light-mode .biela-tour-footer {
+  border-top-color: rgba(75, 63, 53, 0.1);
+}
+
+body.light-mode .biela-tour-skip,
+.light-mode .biela-tour-skip {
+  color: #7a6a5a;
+}
+
+body.light-mode .biela-tour-secondary,
+.light-mode .biela-tour-secondary {
   background: #f6f1ec;
   border-color: rgba(75, 63, 53, 0.1);
   color: #3d342c;
 }
-body:not(.dark-mode) .biela-tour-primary {
+
+body.light-mode .biela-tour-primary,
+.light-mode .biela-tour-primary {
   background: #ff9b71;
   border-color: #ff9b71;
   color: #2f2a25;
@@ -328,34 +392,41 @@ body:not(.dark-mode) .biela-tour-primary {
 @media (max-width: 560px) {
   .biela-tour-overlay {
     align-items: flex-end;
-    padding: 10px 10px calc(86px + env(safe-area-inset-bottom));
+    padding: 10px 10px calc(10px + env(safe-area-inset-bottom));
   }
+
   .biela-tour-card {
     width: 100%;
-    max-height: calc(100dvh - 96px - env(safe-area-inset-bottom));
+    max-height: calc(100dvh - 20px - env(safe-area-inset-bottom));
     border-radius: 24px;
     padding: 16px;
   }
+
   .biela-tour-tabs {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+
   .biela-tour-tab {
     justify-content: flex-start;
     padding: 8px 10px;
   }
+
   .biela-tour-footer {
     flex-direction: column;
     align-items: stretch;
   }
+
   .biela-tour-actions {
     width: 100%;
     margin-left: 0;
   }
+
   .biela-tour-secondary,
   .biela-tour-primary {
     flex: 1;
     justify-content: center;
   }
+
   .biela-tour-skip {
     align-self: flex-start;
     padding: 4px 0;

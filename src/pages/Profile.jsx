@@ -1,9 +1,29 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { supabase } from '../supabase';
 import { ProfileSkeleton } from '../components/BielaSkeletons.jsx';
 import InstallPWAButton from '../components/InstallPWAButton';
 import { useNavigate } from 'react-router-dom';
-import { Camera, FileCheck2, HelpCircle, LogOut, Moon, RefreshCw, Settings, Sun, User, X } from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
+import {
+  Camera,
+  FileCheck2,
+  LogOut,
+  Moon,
+  RefreshCw,
+  Settings,
+  Sun,
+  User,
+  X,
+  ChevronDown,
+  ChevronRight,
+  Route,
+  Wallet,
+  Bot,
+  MapPinned,
+  BookOpen,
+  Shield,
+} from 'lucide-react';
 import GuanteraDigital from '../components/GuanteraDigital';
 import { obtenerResumenGuantera } from '../utils/guantera';
 import {
@@ -15,6 +35,13 @@ import {
 import './Profile.css';
 
 const MAX_AVATAR_BYTES = 5 * 1024 * 1024;
+
+const CLAVES_TUTORIAL = [
+  'biela_walkthrough_completado',
+  'biela_tutorial_visto',
+  'biela_tour_completado',
+  'biela_tour_visto',
+];
 
 function crearSemilla() {
   return Math.random().toString(36).substring(2, 10);
@@ -28,6 +55,152 @@ function esAvatarSubido(url, seed) {
   return seed === 'custom' || (Boolean(url) && !url.includes('api.dicebear.com'));
 }
 
+const GUIDE_ITEMS = [
+  {
+    id: 'ocr',
+    icon: Camera,
+    title: 'OCR de odómetro',
+    text: 'Desde tu moto o al cargar gasolina, toca "Escanear KM con cámara" y apunta al tablero. Biela detecta el número y tú lo confirmas antes de guardar.',
+  },
+  {
+    id: 'radar',
+    icon: MapPinned,
+    title: 'Radar y calculadora USD/Bs',
+    text: 'En el mapa puedes buscar bombas, filtrar por combustible, calcular litros por monto y ver el equivalente en USD o Bs con tasa BCV referencial.',
+  },
+  {
+    id: 'rodada',
+    icon: Route,
+    title: 'Rodada GPS',
+    text: 'Inicia una rodada para medir distancia y tiempo real. Al finalizar, la telemetría se guarda y se suma al odómetro cuando corresponde.',
+  },
+  {
+    id: 'guantera',
+    icon: Wallet,
+    title: 'Guantera offline',
+    text: 'Guarda documentos, fotos y fechas importantes en tu teléfono. Si no hay señal, Biela conserva tus datos y sincroniza al volver la conexión.',
+  },
+  {
+    id: 'bujia',
+    icon: Bot,
+    title: 'BujIA texto, foto y voz',
+    text: 'Pregunta por texto, envía una foto de la pieza o usa voz. BujIA te orienta con el contexto de tu moto y también funciona como apoyo en ruta.',
+  },
+];
+
+function GuiaPilotoModal({ open, onClose, onRepeatTour }) {
+  const [openId, setOpenId] = useState('ocr');
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const onKey = (event) => {
+      if (event.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open, onClose]);
+
+  if (!open) return null;
+
+  return createPortal(
+    <AnimatePresence>
+      <motion.div
+        className="profile-guia-overlay"
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        exit={{ opacity: 0 }}
+        onClick={onClose}
+      >
+        <motion.div
+          className="profile-guia-modal"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Guía del Piloto Biela"
+          initial={{ opacity: 0, y: 28 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: 20 }}
+          transition={{ type: 'spring', stiffness: 320, damping: 30 }}
+          onClick={(event) => event.stopPropagation()}
+        >
+          <div className="profile-guia-head">
+            <div className="profile-guia-head-copy">
+              <h3>Guía del Piloto Biela</h3>
+              <p className="profile-guia-subtitle">Todo lo nuevo, explicado en claro.</p>
+            </div>
+            <button
+              type="button"
+              className="profile-guia-close"
+              onClick={onClose}
+              aria-label="Cerrar guía"
+            >
+              <X size={18} strokeWidth={1.75} />
+            </button>
+          </div>
+
+          <div className="profile-guia-body">
+            <button type="button" className="profile-guide-tour-btn" onClick={onRepeatTour}>
+              <span className="profile-guide-tour-btn-icon">
+                <BookOpen size={18} strokeWidth={1.75} />
+              </span>
+              <span className="profile-guide-tour-btn-copy">
+                <strong>Repetir recorrido visual en el Garaje</strong>
+                <small>Abre el tutorial interactivo de 4 pasos</small>
+              </span>
+              <ChevronRight size={18} strokeWidth={1.75} />
+            </button>
+
+            <div className="profile-guia-accordions">
+              {GUIDE_ITEMS.map((item) => {
+                const Icon = item.icon;
+                const isOpen = openId === item.id;
+                return (
+                  <div key={item.id} className={`profile-guia-item ${isOpen ? 'open' : ''}`}>
+                    <button
+                      type="button"
+                      className="profile-guia-item-head"
+                      onClick={() => setOpenId(isOpen ? null : item.id)}
+                      aria-expanded={isOpen}
+                    >
+                      <span className="profile-guia-item-icon">
+                        <Icon size={18} strokeWidth={1.75} />
+                      </span>
+                      <span className="profile-guia-item-title">{item.title}</span>
+                      <ChevronDown size={18} strokeWidth={1.75} className="profile-guia-chevron" />
+                    </button>
+                    <AnimatePresence initial={false}>
+                      {isOpen && (
+                        <motion.div
+                          className="profile-guia-item-body"
+                          initial={{ height: 0, opacity: 0 }}
+                          animate={{ height: 'auto', opacity: 1 }}
+                          exit={{ height: 0, opacity: 0 }}
+                          transition={{ duration: 0.22 }}
+                        >
+                          <p>{item.text}</p>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </motion.div>
+      </motion.div>
+    </AnimatePresence>,
+    document.body,
+  );
+}
+
 export default function Profile({ usuario, isLightMode, toggleTheme }) {
   const navigate = useNavigate();
   const inputFotoRef = useRef(null);
@@ -38,6 +211,7 @@ export default function Profile({ usuario, isLightMode, toggleTheme }) {
   const [cargandoInicial, setCargandoInicial] = useState(true);
   const [subiendoAvatar, setSubiendoAvatar] = useState(false);
   const [avatarError, setAvatarError] = useState('');
+  const [guiaOpen, setGuiaOpen] = useState(false);
 
   const semillaInicial = crearSemilla();
   const [perfil, setPerfil] = useState({
@@ -47,6 +221,7 @@ export default function Profile({ usuario, isLightMode, toggleTheme }) {
     avatar_seed: semillaInicial,
     avatar_style: AVATAR_STYLE_DEFAULT,
     avatar_url: buildAvatarUrl(AVATAR_STYLE_DEFAULT, semillaInicial),
+    es_admin: false,
   });
 
   useEffect(() => {
@@ -78,6 +253,7 @@ export default function Profile({ usuario, isLightMode, toggleTheme }) {
             avatar_seed: personalizado ? 'custom' : semilla,
             avatar_style: personalizado ? 'custom' : estilo,
             avatar_url: avatarUrlGuardada || buildAvatarUrl(estilo, semilla),
+            es_admin: data.es_admin === true,
           });
         }
       } catch (error) {
@@ -203,6 +379,18 @@ export default function Profile({ usuario, isLightMode, toggleTheme }) {
     setGuardando(false);
   };
 
+  const repetirRecorrido = () => {
+    try {
+      CLAVES_TUTORIAL.forEach((clave) => localStorage.removeItem(clave));
+      if (usuario?.id) localStorage.removeItem(`biela_tour_visto_${usuario.id}`);
+      localStorage.setItem('biela_forzar_tutorial', 'true');
+    } catch (error) {
+      console.error('No se pudo preparar el tutorial:', error);
+    }
+    setGuiaOpen(false);
+    navigate('/dashboard?tutorial=1');
+  };
+
   const resumenGuantera = useMemo(
     () => obtenerResumenGuantera(usuario?.id || 'invitado'),
     [usuario?.id],
@@ -234,11 +422,21 @@ export default function Profile({ usuario, isLightMode, toggleTheme }) {
           <Settings size={18} strokeWidth={1.8} />
           <span>Configuración de cuenta</span>
         </button>
-                <button type="button" className="btn-menu-item gpane profile-guide-menu-btn" onClick={() => setGuiaOpen(true)}>
+        <button
+          type="button"
+          className="btn-menu-item gpane profile-guide-menu-btn"
+          onClick={() => setGuiaOpen(true)}
+        >
           <BookOpen size={18} strokeWidth={1.8} />
-          <span>Gu?a del Piloto Biela</span>
+          <span>Guía del Piloto Biela</span>
           <ChevronRight size={16} strokeWidth={1.75} className="profile-guide-menu-arrow" />
         </button>
+        {perfil?.es_admin === true && (
+          <button type="button" className="btn-menu-item gpane" onClick={() => navigate('/admin')}>
+            <Shield size={18} strokeWidth={1.8} />
+            <span>Panel Admin</span>
+          </button>
+        )}
         <button type="button" className="btn-menu-item gpane" onClick={() => setMostrarGuantera(true)}>
           <FileCheck2 size={18} strokeWidth={1.8} />
           <span className="min-w-0 flex-1">Guantera Digital</span>
@@ -364,7 +562,11 @@ export default function Profile({ usuario, isLightMode, toggleTheme }) {
         </div>
       )}
 
-      <GuiaPilotoModal open={guiaOpen} onClose={() => setGuiaOpen(false)} onRepeatTour={() => { setGuiaOpen(false); navigate('/dashboard?tour=1'); }} />
+      <GuiaPilotoModal
+        open={guiaOpen}
+        onClose={() => setGuiaOpen(false)}
+        onRepeatTour={repetirRecorrido}
+      />
 
       {mostrarGuantera && (
         <div className="modal-overlay" role="presentation" onMouseDown={(evento) => {

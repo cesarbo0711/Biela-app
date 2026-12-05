@@ -1,4 +1,5 @@
 ﻿import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { BookOpenCheck, Camera, ChevronRight, Fuel, Sparkles, X } from 'lucide-react';
 import './AppWalkthrough.css';
@@ -47,29 +48,76 @@ const TOUR_STEPS = [
 ];
 
 export default function AppWalkthrough({ open, onClose, onComplete }) {
+  const [searchParams] = useSearchParams();
+  const [autoOpen, setAutoOpen] = useState(false);
   const [stepIndex, setStepIndex] = useState(0);
 
+  const handleClose = () => {
+    setStepIndex(0);
+    setAutoOpen(false);
+    if (typeof onClose === 'function') onClose();
+  };
+
+  const handleComplete = () => {
+    setStepIndex(0);
+    setAutoOpen(false);
+    if (typeof onComplete === 'function') onComplete();
+    else if (typeof onClose === 'function') onClose();
+  };
+
   useEffect(() => {
-    if (!open) return;
+    let forzado = false;
+    try {
+      forzado = localStorage.getItem('biela_forzar_tutorial') === 'true';
+    } catch {
+      /* almacenamiento no disponible */
+    }
+    const porQuery =
+      searchParams.get('tutorial') === '1' || searchParams.get('tour') === '1';
+
+    if (forzado || porQuery) {
+      try {
+        localStorage.removeItem('biela_forzar_tutorial');
+      } catch {
+        /* almacenamiento no disponible */
+      }
+      const frame = requestAnimationFrame(() => setAutoOpen(true));
+      return () => cancelAnimationFrame(frame);
+    }
+    return undefined;
+  }, [searchParams]);
+
+  const abierto = typeof open === 'boolean' ? open || autoOpen : autoOpen;
+
+  useEffect(() => {
+    if (!abierto) return undefined;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     return () => {
       document.body.style.overflow = previousOverflow;
     };
-  }, [open]);
+  }, [abierto]);
 
   useEffect(() => {
-    if (!open) return;
+    if (!abierto) return undefined;
     const handleKey = (event) => {
-      if (event.key === 'Escape') onClose();
-      if (event.key === 'ArrowRight') setStepIndex((current) => Math.min(current + 1, TOUR_STEPS.length - 1));
-      if (event.key === 'ArrowLeft') setStepIndex((current) => Math.max(current - 1, 0));
+      if (event.key === 'Escape') {
+        setStepIndex(0);
+        setAutoOpen(false);
+        if (typeof onClose === 'function') onClose();
+      }
+      if (event.key === 'ArrowRight') {
+        setStepIndex((current) => Math.min(current + 1, TOUR_STEPS.length - 1));
+      }
+      if (event.key === 'ArrowLeft') {
+        setStepIndex((current) => Math.max(current - 1, 0));
+      }
     };
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
-  }, [open, onClose]);
+  }, [abierto, onClose]);
 
-  if (!open) return null;
+  if (!abierto) return null;
 
   const safeIndex = Math.min(stepIndex, TOUR_STEPS.length - 1);
   const step = TOUR_STEPS[safeIndex];
@@ -79,7 +127,7 @@ export default function AppWalkthrough({ open, onClose, onComplete }) {
 
   const handleNext = () => {
     if (isLast) {
-      onComplete();
+      handleComplete();
       return;
     }
     setStepIndex((current) => Math.min(current + 1, TOUR_STEPS.length - 1));
@@ -92,7 +140,7 @@ export default function AppWalkthrough({ open, onClose, onComplete }) {
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
-        onClick={onClose}
+        onClick={handleClose}
       >
         <motion.div
           className="biela-tour-card"
@@ -108,9 +156,11 @@ export default function AppWalkthrough({ open, onClose, onComplete }) {
           <div className="biela-tour-top">
             <div className="biela-tour-brand">
               <span className="biela-tour-badge">Guía rápida</span>
-              <span className="biela-tour-step-count tabular-nums">{safeIndex + 1}/{TOUR_STEPS.length}</span>
+              <span className="biela-tour-step-count tabular-nums">
+                {safeIndex + 1}/{TOUR_STEPS.length}
+              </span>
             </div>
-            <button type="button" className="biela-tour-close" onClick={onClose} aria-label="Cerrar guía">
+            <button type="button" className="biela-tour-close" onClick={handleClose} aria-label="Cerrar guía">
               <X size={18} strokeWidth={1.75} />
             </button>
           </div>
@@ -158,7 +208,7 @@ export default function AppWalkthrough({ open, onClose, onComplete }) {
           </div>
 
           <div className="biela-tour-footer">
-            <button type="button" className="biela-tour-skip" onClick={onClose}>
+            <button type="button" className="biela-tour-skip" onClick={handleClose}>
               Omitir
             </button>
 

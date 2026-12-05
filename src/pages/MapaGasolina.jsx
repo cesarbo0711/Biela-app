@@ -3,6 +3,7 @@ import { MapContainer, TileLayer, Marker, Polyline, Popup, Tooltip, useMapEvents
 import L from 'leaflet';
 import {
   AlertTriangle,
+  BadgeCheck,
   Calculator,
   CheckCircle2,
   ChevronDown,
@@ -1379,6 +1380,12 @@ export default function MapaGasolina() {
                           <Users size={13} />
                           <span>Confirmado por {bomba.confirmaciones || 1} piloto(s)</span>
                         </div>
+                        {bomba.fuente_reporte === 'Reporte Verificado' && (
+                          <div className="mt-1 inline-flex items-center gap-1.5 rounded-full border border-lime-500/25 bg-lime-500/10 px-2 py-1 text-[10px] font-bold text-lime-700 dark:text-lime-300">
+                            <BadgeCheck size={12} strokeWidth={1.75} />
+                            Verificado por Biela
+                          </div>
+                        )}
                       </div>
                     </div>
 
