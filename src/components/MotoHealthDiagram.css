@@ -11,7 +11,7 @@
   border-radius: 1.5rem;
   overflow: hidden;
   background:
-    radial-gradient(120% 100% at 50% 0%, rgba(132, 204, 22, 0.08), transparent 60%),
+    radial-gradient(120% 100% at 50% 0%, color-mix(in srgb, var(--accent-color) 9%, transparent), transparent 62%),
     var(--bg-card, rgba(128, 128, 128, 0.05));
   border: 1px solid var(--border-color, rgba(128, 128, 128, 0.15));
   box-shadow: 0 20px 40px -10px rgba(0, 0, 0, 0.2);
@@ -114,6 +114,55 @@
   50% {
     box-shadow: 0 0 0 10px color-mix(in srgb, var(--mh-color) 0%, transparent);
   }
+}
+
+.moto-health__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.moto-health__legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 32px;
+  padding: 0.35rem 0.65rem;
+  border: 1px solid var(--border-color, rgba(128, 128, 128, 0.15));
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 0.68rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 0.18s ease, background 0.18s ease, color 0.18s ease;
+}
+
+.moto-health__legend-item:hover {
+  border-color: color-mix(in srgb, var(--accent-color) 50%, var(--border-color));
+  color: var(--text-main);
+}
+
+.moto-health__legend-item.is-active {
+  border-color: color-mix(in srgb, var(--accent-color) 60%, transparent);
+  background: color-mix(in srgb, var(--accent-color) 10%, transparent);
+  color: var(--text-main);
+}
+
+.moto-health__legend-dot {
+  width: 7px;
+  height: 7px;
+  flex-shrink: 0;
+  border-radius: 999px;
+  box-shadow: 0 0 6px currentColor;
+}
+
+.moto-health__legend-state {
+  font-size: 0.58rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  opacity: 0.7;
 }
 
 .moto-health__panel {

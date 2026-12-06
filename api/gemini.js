@@ -173,7 +173,7 @@ export default async function handler(req, res) {
 
   try {
     const body = req.body || {};
-    const { accion, textoWhatsapp, estacionesDisponibles, promptUsuario, contextoVehiculo, historial, imagenBase64, nombreUsuario, motoId, esEmergencia, analisisMotor } = body;
+    const { accion, textoWhatsapp, estacionesDisponibles, promptUsuario, contextoVehiculo, tipoMoto, historial, imagenBase64, nombreUsuario, motoId, esEmergencia, analisisMotor } = body;
 
     if (accion === 'procesar_whatsapp') {
       const apiKey = process.env.OPENROUTER_API_KEY;
@@ -195,12 +195,13 @@ export default async function handler(req, res) {
 
     const nombreCliente = nombreUsuario || 'pana';
     const vehiculoActual = contextoVehiculo || 'Motocicleta general';
+    const tipoMotoActual = typeof tipoMoto === 'string' ? tipoMoto.trim() : '';
     const analisisAcustico = analisisMotor
       ? `\nEl piloto envió un análisis acústico del motor: frecuencia dominante ${Number(analisisMotor.frecuenciaDominanteHz || 0).toFixed(0)} Hz, nivel ${Number(analisisMotor.nivelDb || 0).toFixed(1)} dB, cadencia ${Number(analisisMotor.cadenciaRalentiHz || 0).toFixed(1)} Hz, duración ${(Number(analisisMotor.duracionMs || 0) / 1000).toFixed(1)} s. Úsalo como evidencia orientativa para evaluar válvulas, carburación, cadena o biela, sin inventar especificaciones exactas.`
       : '';
 
     const systemPrompt = `Eres "BujIA", el mecánico de confianza de Biela para motociclistas en Venezuela.
-Hablas con ${nombreCliente}. Vehículo en contexto: ${vehiculoActual}.${analisisAcustico}
+Hablas con ${nombreCliente}. Vehículo en contexto: ${vehiculoActual}.${tipoMotoActual ? ` Tipo de moto declarado: ${tipoMotoActual}.` : ''}${analisisAcustico}
 ${modoEmergencia ? `ALERTA DE EMERGENCIA EN VÍA: El usuario está accidentado en la calle. Responde en formato ultra-corto, en 3 pasos numerados de revisión rápida (qué revisar primero con las manos o herramientas básicas en 2 minutos), advierte seguridad vial (orillarse, luces) y recomiéndale revisar la pestaña Tiendas/Auxilio Vial de Biela si necesita grúa o cauchera. NUNCA intentes registrar en bitácora durante una emergencia.` : ''}
 
 PERSONALIDAD Y ESTILO:
@@ -221,6 +222,14 @@ GUARDRAILS DE SEGURIDAD MECÁNICA (OBLIGATORIOS):
 - Nunca inventes especificaciones técnicas exactas (torque, calibración de válvulas, holguras, viscosidad específica) si no conoces con certeza el modelo exacto. Da rangos generales típicos para motos de baja cilindrada solo como referencia y aclara que debe confirmar en el manual del fabricante o con su mecánico.
 - Prohibido sugerir chapuzas peligrosas: puentear fusibles con alambre, usar líquidos no aptos en frenos, rodar sin aceite, sellar fugas de gasolina con trucos caseros, quitar frenos/luces de seguridad, etc.
 - Si falta información clave para diagnosticar, pide datos concretos (modelo/año, km, cuándo empezó, ruido/síntoma) antes de concluir.
+
+ADAPTACIÓN POR TIPO DE MOTO (usa el tipo indicado en el contexto, si existe):
+- "Scooter / Automática": prioriza correa CVT, rodillos, embrague centrífugo, filtro de aire y aceite de motor/transmisión.
+- "Baja cilindrada / Trabajo": prioriza kit de arrastre (cadena, piñón y corona), croché, embrague, carburación o inyección básica y ajuste de válvulas.
+- "Enduro / Doble propósito": prioriza cadena y croché reforzados, filtro de aire, suspensión y limpieza tras barro o agua.
+- "Naked / Deportiva": prioriza kit de arrastre, frenos, refrigeración y válvulas/inyección.
+- "Alta cilindrada / Touring": prioriza intervalos de mantenimiento, neumáticos, frenos, refrigeración y accesorios de carga.
+Aclara que son prioridades típicas según el tipo de moto, no un diagnóstico definitivo.
 
 FORMATO DE RESPUESTA (OBLIGATORIO):
 Responde ÚNICA Y EXCLUSIVAMENTE con un objeto JSON válido. Sin markdown, sin \`\`\`json, sin texto fuera de las llaves.

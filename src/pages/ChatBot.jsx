@@ -46,7 +46,12 @@ const GREETING = {
 function contextoDesdeEmergencia(estado) {
   const moto = estado?.moto;
   if (!moto) return 'Motocicleta general';
-  const detalle = [moto.marca, moto.modelo, moto.year && `(${moto.year})`].filter(Boolean).join(' ');
+  const detalle = [
+    moto.marca,
+    moto.modelo,
+    moto.year && `(${moto.year})`,
+    moto.tipo_moto ? `tipo ${moto.tipo_moto}` : '',
+  ].filter(Boolean).join(' ');
   return `El usuario reporta ${estado.sintoma} en ${detalle}, con ${Number(moto.kilometraje || 0).toLocaleString('es-VE')} km en el odómetro.`;
 }
 
@@ -69,6 +74,7 @@ export default function ChatBot({ usuario }) {
   const [nombreUsuario, setNombreUsuario] = useState('');
   const [perfilPiloto, setPerfilPiloto] = useState(null);
   const [motoId, setMotoId] = useState(null);
+  const [tipoMotoActivo, setTipoMotoActivo] = useState('');
 
   const [mensajes, setMensajes] = useState(() => {
     const chatGuardado = localStorage.getItem('bujia_historial');
@@ -168,6 +174,7 @@ export default function ChatBot({ usuario }) {
       if (estadoEmergencia?.moto) {
         const base = contextoDesdeEmergencia(estadoEmergencia);
         const analisis = contextoDesdeAnalisis(estadoEmergencia?.analisisMotor);
+        setTipoMotoActivo(estadoEmergencia.moto.tipo_moto || '');
         setContextoVehiculo([base, analisis, contextoPiloto].filter(Boolean).join(' | '));
         return;
       }
@@ -185,8 +192,9 @@ export default function ChatBot({ usuario }) {
 
       if (data && data.length > 0) {
         setMotoId(data[0].id);
+        setTipoMotoActivo(data[0].tipo_moto || '');
         const infoMotos = data
-          .map((m) => `${m.marca} ${m.modelo} (${m.year}) con ${m.kilometraje} km`)
+          .map((m) => `${m.marca} ${m.modelo} (${m.year}) con ${m.kilometraje} km${m.tipo_moto ? ` · Tipo de moto: ${m.tipo_moto}` : ''}`)
           .join(', ');
         setContextoVehiculo([`El usuario maneja los siguientes vehículos: ${infoMotos}.`, contextoPiloto].filter(Boolean).join(' | '));
       } else if (contextoPiloto) {
@@ -247,6 +255,7 @@ export default function ChatBot({ usuario }) {
         body: JSON.stringify({
           promptUsuario: nuevoMensajeUsuario.texto,
           contextoVehiculo,
+          tipoMoto: tipoMotoActivo,
           historial: historialAEnviar,
           imagenBase64: imagenB64,
           nombreUsuario,

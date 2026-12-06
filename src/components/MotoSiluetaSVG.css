@@ -1,0 +1,165 @@
+.moto-silueta {
+  display: block;
+  width: 100%;
+  height: 100%;
+  color: var(--text-main);
+  overflow: visible;
+}
+
+:root.dark .moto-silueta {
+  color: #e5e5e5;
+}
+
+:root.light-mode .moto-silueta {
+  color: #262320;
+}
+
+.moto-silueta__line,
+.moto-silueta__fine,
+.moto-silueta__detail,
+.moto-silueta__accent,
+.moto-silueta__taco,
+.moto-silueta__dim {
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.moto-silueta__line {
+  stroke-width: 1.5;
+  opacity: 0.82;
+}
+
+.moto-silueta__fine {
+  stroke-width: 0.75;
+  opacity: 0.56;
+}
+
+.moto-silueta__detail {
+  stroke-width: 1;
+  opacity: 0.46;
+}
+
+.moto-silueta__accent {
+  stroke: var(--accent-color);
+  stroke-width: 1.5;
+  opacity: 0.9;
+}
+
+.moto-silueta__taco {
+  stroke-width: 0.9;
+  opacity: 0.58;
+}
+
+.moto-silueta__dot {
+  fill: currentColor;
+  stroke: none;
+  opacity: 0.72;
+}
+
+.moto-silueta__hatch-fill {
+  fill: url(#biela-hatch);
+  stroke: none;
+}
+
+.moto-silueta__dim {
+  stroke-width: 0.6;
+  stroke-dasharray: 3 3;
+  opacity: 0.25;
+}
+
+.moto-silueta__dim-text {
+  fill: currentColor;
+  stroke: none;
+  opacity: 0.36;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 7px;
+  font-weight: 600;
+  letter-spacing: 0.6px;
+}
+
+.moto-silueta__dimensions {
+  opacity: 0.9;
+}
+
+.moto-silueta__ghost {
+  opacity: 0.28;
+  pointer-events: none;
+}
+
+.moto-silueta__ghost .moto-silueta__hatch-fill {
+  fill: none;
+}
+
+.moto-silueta__ghost .moto-silueta__dot {
+  opacity: 0.3;
+}
+
+.moto-silueta__hotspot {
+  cursor: pointer;
+  outline: none;
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: transform 0.18s ease, opacity 0.18s ease;
+}
+
+.moto-silueta__reticle {
+  fill: none;
+  stroke-width: 0.75;
+  stroke-dasharray: 2 3;
+  opacity: 0.7;
+}
+
+.moto-silueta__reticle-ticks {
+  fill: none;
+  opacity: 0.72;
+}
+
+.moto-silueta__hotspot:hover,
+.moto-silueta__hotspot.is-active {
+  transform: scale(1.14);
+}
+
+.moto-silueta__hotspot:focus-visible {
+  transform: scale(1.14);
+}
+
+.moto-silueta__hotspot:focus-visible .moto-silueta__reticle {
+  stroke-dasharray: none;
+  opacity: 1;
+}
+
+.moto-silueta.is-preview {
+  color: var(--text-main);
+  filter: drop-shadow(0 5px 14px color-mix(in srgb, var(--accent-color) 38%, transparent));
+}
+
+.moto-silueta.is-preview .moto-silueta__dimensions {
+  opacity: 0.55;
+}
+
+.moto-silueta.is-preview .moto-silueta__ghost {
+  opacity: 0.13;
+}
+
+.moto-silueta.is-preview .moto-silueta__accent {
+  stroke: var(--accent-color);
+  opacity: 1;
+  filter: drop-shadow(0 0 4px color-mix(in srgb, var(--accent-color) 60%, transparent));
+}
+
+:root.light-mode .moto-silueta__line {
+  opacity: 0.74;
+}
+
+:root.light-mode .moto-silueta__fine {
+  opacity: 0.5;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .moto-silueta__hotspot {
+    transition: none;
+  }
+}

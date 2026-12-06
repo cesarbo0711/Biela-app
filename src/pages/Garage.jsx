@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import { supabase } from '../supabase';
 import { useNavigate } from 'react-router-dom';
-import { ArrowUpRight, Bike, Gauge, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { ArrowUpRight, Gauge, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { UploadDropzone } from '../components/UploadDropzone.jsx';
 import { Carousel } from '../components/Carousel.jsx';
+import MotoSiluetaSVG from '../components/MotoSiluetaSVG.jsx';
 import { enqueueOfflineMutation, esErrorDeRed, getLocalCache, saveLocalCache } from '../utils/offlineStore';
+import { TIPOS_MOTO, TIPO_MOTO_DEFAULT } from '../utils/tipoMoto';
 import './Garage.css';
 
 function formatearKm(valor) {
@@ -39,7 +41,7 @@ function MotoCarouselCard({ moto, servicios, onVer, onEditarKm, onEliminar, isFr
           <img src={moto.imagen_url} alt={`${moto.marca} ${moto.modelo}`} className="car-moto-image" />
         ) : (
           <span className="car-moto-placeholder">
-            <Bike size={34} strokeWidth={1.6} />
+            <MotoSiluetaSVG tipoMoto={moto.tipo_moto} modoPreview />
           </span>
         )}
         <span className="car-moto-year tabular-nums">{moto.year || '—'}</span>
@@ -126,6 +128,7 @@ export default function Garage({
   const [marca, setMarca] = useState('');
   const [modelo, setModelo] = useState('');
   const [year, setYear] = useState('');
+  const [tipoMoto, setTipoMoto] = useState(TIPO_MOTO_DEFAULT);
   const [kilometraje, setKilometraje] = useState('');
   const [tipoAceite, setTipoAceite] = useState('');
   const [imagenArchivo, setImagenArchivo] = useState(null);
@@ -181,6 +184,7 @@ export default function Garage({
       marca,
       modelo,
       year,
+      tipo_moto: tipoMoto,
       kilometraje: parseInt(kilometraje) || 0,
       tipo_aceite: tipoAceite,
       imagen_url: urlImagen,
@@ -192,6 +196,7 @@ export default function Garage({
       setMarca('');
       setModelo('');
       setYear('');
+      setTipoMoto(TIPO_MOTO_DEFAULT);
       setKilometraje('');
       setTipoAceite('');
       setImagenArchivo(null);
@@ -333,6 +338,22 @@ export default function Garage({
                 <div className="biela-modal-field biela-modal-year">
                   <label htmlFor="garage-year">Año</label>
                   <input id="garage-year" type="text" placeholder="2026" value={year} onChange={(e) => setYear(e.target.value)} required />
+                </div>
+              </div>
+              <div className="biela-modal-field">
+                <span className="biela-tipo-label">Tipo de moto</span>
+                <div className="biela-tipo-moto" role="group" aria-label="Tipo de moto">
+                  {TIPOS_MOTO.map((tipo) => (
+                    <button
+                      key={tipo}
+                      type="button"
+                      className={`biela-tipo-pill${tipoMoto === tipo ? ' is-active' : ''}`}
+                      aria-pressed={tipoMoto === tipo}
+                      onClick={() => setTipoMoto(tipo)}
+                    >
+                      {tipo}
+                    </button>
+                  ))}
                 </div>
               </div>
               <div className="biela-modal-row">

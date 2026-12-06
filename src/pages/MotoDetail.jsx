@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { AlertTriangle, ArrowLeft, Camera, Check, Copy, Download, Fuel, Navigation, Route, Share2, Trash2, Wrench, X } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, Camera, Check, Copy, Download, Fuel, Navigation, Pencil, Route, Share2, Trash2, Wrench, X } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { supabase } from '../supabase';
 import './MotoDetail.css';
@@ -20,6 +20,7 @@ import {
   saveLocalCache,
 } from '../utils/offlineStore';
 import { leerKilometrajeDesdeImagen } from '../utils/odometroOcr';
+import { TIPOS_MOTO, TIPO_MOTO_DEFAULT, normalizarTipoMoto } from '../utils/tipoMoto';
 
 const TASA_BCV_URL = 'https://ve.dolarapi.com/v1/dolares/oficial';
 const TASA_BCV_FALLBACK = 36;
@@ -130,6 +131,10 @@ export default function MotoDetail() {
   const [mostrarModalGasolina, setMostrarModalGasolina] = useState(false);
   const [mostrarModalQr, setMostrarModalQr] = useState(false);
   const [mostrarEmergencia, setMostrarEmergencia] = useState(false);
+  const [mostrarEdicionMoto, setMostrarEdicionMoto] = useState(false);
+  const [tipoMotoEdit, setTipoMotoEdit] = useState(TIPO_MOTO_DEFAULT);
+  const [guardandoEdicionMoto, setGuardandoEdicionMoto] = useState(false);
+  const [errorEdicionMoto, setErrorEdicionMoto] = useState('');
   const [enlaceCopiado, setEnlaceCopiado] = useState(false);
   const qrRef = useRef(null);
   const [servicioAEliminar, setServicioAEliminar] = useState(null);
@@ -516,6 +521,69 @@ export default function MotoDetail() {
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
+  const abrirEdicionMoto = () => {
+    setTipoMotoEdit(normalizarTipoMoto(moto?.tipo_moto));
+    setErrorEdicionMoto('');
+    setMostrarEdicionMoto(true);
+  };
+
+  const guardarEdicionMoto = async (evento) => {
+    evento.preventDefault();
+    if (!moto?.id || guardandoEdicionMoto) return;
+
+    const tipoMoto = normalizarTipoMoto(tipoMotoEdit);
+    const motoActualizada = { ...moto, tipo_moto: tipoMoto };
+    const aplicarLocal = async () => {
+      setMoto(motoActualizada);
+      await saveLocalCache(`moto_${id}`, motoActualizada);
+    };
+
+    setGuardandoEdicionMoto(true);
+    setErrorEdicionMoto('');
+
+    try {
+      const sinConexion = typeof navigator !== 'undefined' && navigator.onLine === false;
+
+      if (sinConexion) {
+        await enqueueOfflineMutation({
+          table: 'motos',
+          action: 'update',
+          payload: { tipo_moto: tipoMoto },
+          matchFilter: { id: moto.id },
+        });
+        await aplicarLocal();
+        setMostrarEdicionMoto(false);
+        return;
+      }
+
+      const { error } = await supabase
+        .from('motos')
+        .update({ tipo_moto: tipoMoto })
+        .eq('id', moto.id);
+
+      if (esErrorDeRed(error)) {
+        await enqueueOfflineMutation({
+          table: 'motos',
+          action: 'update',
+          payload: { tipo_moto: tipoMoto },
+          matchFilter: { id: moto.id },
+        });
+        await aplicarLocal();
+        setMostrarEdicionMoto(false);
+        return;
+      }
+
+      if (error) throw error;
+      await aplicarLocal();
+      setMostrarEdicionMoto(false);
+    } catch (error) {
+      console.error('No se pudo actualizar el tipo de moto:', error);
+      setErrorEdicionMoto(error?.message || 'No se pudo actualizar el tipo de moto. Intenta de nuevo.');
+    } finally {
+      setGuardandoEdicionMoto(false);
+    }
+  };
+
   const finanzas = calcularFinanzas(historialGasolina);
   const mantenimientosReporte = [...historial].sort((a, b) => String(a.fecha_servicio).localeCompare(String(b.fecha_servicio)));
   const totalLitrosReporte = historialGasolina.reduce((total, registro) => total + (Number(registro.litros) || 0), 0);
@@ -583,6 +651,22 @@ if (!moto) return <div className="min-h-screen flex items-center justify-center 
             <div className="flex-1 w-full flex flex-col gap-5">
               <div className="flex items-start justify-between gap-3">
                 <div>
+                  <div className="mb-2 flex flex-wrap items-center gap-1.5">
+                    <span className="inline-flex items-center rounded-full border border-neutral-200 bg-white/70 px-2.5 py-1 text-[9px] font-extrabold uppercase tracking-wider text-neutral-600 dark:border-white/10 dark:bg-white/5 dark:text-neutral-300">
+                      {moto.year || 'Año —'}
+                    </span>
+                    <span className="inline-flex items-center rounded-full border border-lime-500/35 bg-lime-500/10 px-2.5 py-1 text-[9px] font-extrabold uppercase tracking-wider text-lime-700 dark:border-lime-400/30 dark:bg-lime-400/10 dark:text-lime-300">
+                      {moto.tipo_moto || TIPO_MOTO_DEFAULT}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={abrirEdicionMoto}
+                      className="inline-flex min-h-7 items-center gap-1 rounded-full border border-transparent px-1.5 text-[9px] font-extrabold uppercase tracking-wider text-neutral-400 transition-colors hover:text-lime-700 dark:text-neutral-500 dark:hover:text-lime-300"
+                      aria-label="Editar tipo de moto"
+                    >
+                      <Pencil size={10} strokeWidth={2.2} /> Editar
+                    </button>
+                  </div>
                   <h2 className="text-[10px] font-extrabold text-neutral-500 uppercase tracking-widest mb-1">Odómetro</h2>
                   <p className="text-4xl font-black leading-none tabular-nums">{moto.kilometraje.toLocaleString('en-US')} <span className="text-sm text-lime-600 dark:text-lime-500">KM</span></p>
                 </div>
@@ -678,6 +762,7 @@ if (!moto) return <div className="min-h-screen flex items-center justify-center 
               historialMantenimientos={historial}
               catalogoServicios={catalogoServicios}
               onRegistrarServicio={abrirRegistroServicio}
+              tipoMoto={moto.tipo_moto}
             />
           </div>
 
@@ -1064,6 +1149,84 @@ if (!moto) return <div className="min-h-screen flex items-center justify-center 
               <Download size={15} /> Descargar QR
             </button>
           </div>
+        </div>
+      )}
+
+      {mostrarEdicionMoto && (
+        <div
+          className="no-print fixed inset-0 z-[99999] bg-black/65 backdrop-blur-md flex items-center justify-center p-4"
+          onMouseDown={(evento) => {
+            if (evento.target === evento.currentTarget && !guardandoEdicionMoto) setMostrarEdicionMoto(false);
+          }}
+        >
+          <form
+            onSubmit={guardarEdicionMoto}
+            className="relative w-full max-w-md rounded-[2rem] border border-neutral-200 bg-[var(--bg-base)] p-6 shadow-lg dark:border-white/10"
+          >
+            <button
+              type="button"
+              onClick={() => setMostrarEdicionMoto(false)}
+              disabled={guardandoEdicionMoto}
+              className="absolute right-4 top-4 grid h-10 w-10 place-items-center rounded-full border border-black/10 text-[var(--text-muted)] transition-colors hover:border-lime-500 hover:text-lime-700 disabled:opacity-50 dark:border-white/10 dark:hover:text-lime-300"
+              aria-label="Cerrar edición de la moto"
+            >
+              <X size={17} />
+            </button>
+
+            <span className="inline-flex min-h-7 items-center rounded-full border border-lime-500/40 bg-lime-500/10 px-3 text-[10px] font-extrabold uppercase tracking-widest text-lime-700 dark:text-lime-300">
+              Ficha técnica
+            </span>
+            <h2 className="mt-3 text-xl font-black text-neutral-900 dark:text-white">Tipo de moto</h2>
+            <p className="mt-1 text-xs leading-relaxed text-neutral-500 dark:text-neutral-400">
+              {moto.marca} {moto.modelo}{moto.year ? ` · ${moto.year}` : ''}. BujIA usa este dato para ajustar sus diagnósticos.
+            </p>
+
+            <div className="mt-5 grid gap-2">
+              {TIPOS_MOTO.map((tipo) => {
+                const activo = tipoMotoEdit === tipo;
+                return (
+                  <button
+                    key={tipo}
+                    type="button"
+                    onClick={() => setTipoMotoEdit(tipo)}
+                    aria-pressed={activo}
+                    className={`flex min-h-12 items-center justify-between gap-3 rounded-xl border px-4 text-left text-xs font-bold transition-colors ${
+                      activo
+                        ? 'border-lime-500 bg-lime-500/15 text-lime-800 dark:border-lime-400 dark:bg-lime-400/15 dark:text-lime-200'
+                        : 'border-neutral-200 text-neutral-600 hover:border-lime-500/60 dark:border-white/10 dark:text-neutral-300'
+                    }`}
+                  >
+                    <span>{tipo}</span>
+                    {activo && <Check size={15} strokeWidth={2.4} />}
+                  </button>
+                );
+              })}
+            </div>
+
+            {errorEdicionMoto && (
+              <p className="mt-4 rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs font-semibold text-red-600 dark:text-red-300">
+                {errorEdicionMoto}
+              </p>
+            )}
+
+            <div className="mt-5 grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => setMostrarEdicionMoto(false)}
+                disabled={guardandoEdicionMoto}
+                className="min-h-11 rounded-xl border border-neutral-300 text-xs font-bold text-neutral-700 transition-colors hover:border-lime-500 disabled:opacity-50 dark:border-white/10 dark:text-neutral-200"
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                disabled={guardandoEdicionMoto}
+                className="min-h-11 rounded-xl border border-lime-500 bg-lime-500 text-xs font-extrabold text-black transition-colors hover:bg-lime-400 disabled:opacity-60"
+              >
+                {guardandoEdicionMoto ? 'Guardando...' : 'Guardar'}
+              </button>
+            </div>
+          </form>
         </div>
       )}
 

@@ -1,51 +1,38 @@
 import { useMemo, useState } from 'react';
+import MotoSiluetaSVG from './MotoSiluetaSVG';
 import './MotoHealthDiagram.css';
 
 const PARTS = [
   {
-    key: 'aceite',
-    label: 'Aceite de Motor',
+    key: 'motor',
+    label: 'Aceite / Motor',
     interval: 2000,
-    keywords: ['aceite', 'oil'],
-    x: 54,
-    y: 88,
-    anchor: { x: 52, y: 64 },
+    keywords: ['aceite', 'oil', 'motor'],
   },
   {
-    key: 'bujia',
-    label: 'Bujía y Carburador/Inyección',
+    key: 'encendido',
+    label: 'Bujía / Filtro / Carburación',
     interval: 5000,
-    keywords: ['bujia', 'bujía', 'carbur', 'inyecc', 'chispa', 'spark'],
-    x: 46,
-    y: 12,
-    anchor: { x: 49, y: 41 },
+    keywords: ['bujia', 'bujía', 'carbur', 'inyecc', 'chispa', 'spark', 'filtro'],
   },
   {
-    key: 'cadena',
-    label: 'Kit de Arrastre / Cadena',
+    key: 'transmision',
+    label: 'Cadena / Arrastre',
+    labelScooter: 'Correa CVT',
     interval: 8000,
-    keywords: ['cadena', 'arrastre', 'piñon', 'pinon', 'corona', 'kit', 'sprocket', 'transmision'],
-    x: 24,
-    y: 88,
-    anchor: { x: 39, y: 69 },
+    keywords: ['cadena', 'arrastre', 'piñon', 'pinon', 'corona', 'kit', 'sprocket', 'transmision', 'correa', 'cvt', 'rodillo', 'variador'],
   },
   {
     key: 'frenos',
     label: 'Frenos / Pastillas',
     interval: 6000,
     keywords: ['freno', 'pastilla', 'banda', 'disco', 'brake'],
-    x: 86,
-    y: 54,
-    anchor: { x: 71, y: 62 },
   },
   {
     key: 'cauchos',
     label: 'Cauchos / Neumáticos',
     interval: 15000,
     keywords: ['caucho', 'neum', 'llanta', 'goma', 'tire'],
-    x: 12,
-    y: 54,
-    anchor: { x: 26, y: 73 },
   },
 ];
 
@@ -55,10 +42,11 @@ const normalize = (value) =>
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '');
 
-const getStatus = (pct) => {
-  if (pct > 35) return { key: 'ok', label: 'Óptimo', color: '#84cc16' };
-  if (pct >= 15) return { key: 'warn', label: 'Próximo a mantenimiento', color: '#f97316' };
-  return { key: 'danger', label: 'Mantenimiento urgente', color: '#ef4444' };
+const getStatus = (pct, hasRecord) => {
+  if (!hasRecord) return { key: 'neutral', label: 'Sin registro', color: '#94a3b8' };
+  if (pct <= 0) return { key: 'danger', label: 'Mantenimiento vencido', color: '#ef4444' };
+  if (pct < 20) return { key: 'warn', label: 'Próximo a mantenimiento', color: '#f59e0b' };
+  return { key: 'ok', label: 'Óptimo', color: '#84cc16' };
 };
 
 function computePart(part, kilometrajeActual, historialMantenimientos) {
@@ -91,7 +79,7 @@ function computePart(part, kilometrajeActual, historialMantenimientos) {
 
   const remainingKm = Math.max(0, part.interval - kmRecorridos);
   const pctRemaining = part.interval > 0 ? Math.max(0, Math.min(100, (remainingKm / part.interval) * 100)) : 0;
-  const status = getStatus(pctRemaining);
+  const status = getStatus(pctRemaining, lastKm !== null);
 
   return {
     ...part,
@@ -109,6 +97,7 @@ export default function MotoHealthDiagram({
   historialMantenimientos = [],
   catalogoServicios = [],
   onRegistrarServicio,
+  tipoMoto,
 }) {
   const [activeKey, setActiveKey] = useState(PARTS[0].key);
 
@@ -117,7 +106,16 @@ export default function MotoHealthDiagram({
     [kilometrajeActual, historialMantenimientos]
   );
 
+  const estadoSistemas = useMemo(
+    () => parts.reduce((acc, part) => ({ ...acc, [part.key]: part }), {}),
+    [parts]
+  );
+
+  const esScooter = String(tipoMoto || '').includes('Scooter');
+  const etiquetaSistema = (part) => (esScooter && part?.labelScooter ? part.labelScooter : part?.label);
+
   const active = parts.find((p) => p.key === activeKey) || parts[0];
+  const activeLabel = etiquetaSistema(active);
 
   const findCatalogMatch = (keywords) => {
     const list = Array.isArray(catalogoServicios) ? catalogoServicios : [];
@@ -136,155 +134,30 @@ export default function MotoHealthDiagram({
   return (
     <div className="moto-health">
       <div className="moto-health__stage">
-        <svg
-          className="moto-health__svg"
-          viewBox="0 0 1000 500"
-          preserveAspectRatio="xMidYMid meet"
-          aria-label="Radiografía esquemática de la motocicleta"
-        >
-          <defs>
-            <linearGradient id="mh-metal" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stopColor="currentColor" stopOpacity="0.22" />
-              <stop offset="100%" stopColor="currentColor" stopOpacity="0.05" />
-            </linearGradient>
-            <linearGradient id="mh-body" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="currentColor" stopOpacity="0.18" />
-              <stop offset="100%" stopColor="currentColor" stopOpacity="0.04" />
-            </linearGradient>
-          </defs>
+        <MotoSiluetaSVG
+          tipoMoto={tipoMoto}
+          estadoSistemas={estadoSistemas}
+          activeKey={activeKey}
+          onSelectSistema={setActiveKey}
+        />
+      </div>
 
-          {/* Sombra base */}
-          <ellipse cx="500" cy="445" rx="360" ry="18" fill="currentColor" opacity="0.08" />
-
-          {/* Rueda trasera */}
-          <circle cx="260" cy="345" r="96" className="mh-stroke" />
-          <circle cx="260" cy="345" r="64" className="mh-stroke mh-dim" />
-          <circle cx="260" cy="345" r="12" className="mh-fill" />
-          <g className="mh-stroke mh-dim" opacity="0.35">
-            <line x1="260" y1="255" x2="260" y2="435" />
-            <line x1="170" y1="345" x2="350" y2="345" />
-            <line x1="196" y1="281" x2="324" y2="409" />
-            <line x1="324" y1="281" x2="196" y2="409" />
-          </g>
-
-          {/* Rueda delantera */}
-          <circle cx="740" cy="345" r="96" className="mh-stroke" />
-          <circle cx="740" cy="345" r="64" className="mh-stroke mh-dim" />
-          <circle cx="740" cy="345" r="40" className="mh-stroke mh-accent" />
-          <circle cx="740" cy="345" r="12" className="mh-fill" />
-          <g className="mh-stroke mh-dim" opacity="0.35">
-            <line x1="740" y1="255" x2="740" y2="435" />
-            <line x1="650" y1="345" x2="830" y2="345" />
-            <line x1="676" y1="281" x2="804" y2="409" />
-            <line x1="804" y1="281" x2="676" y2="409" />
-          </g>
-
-          {/* Basculante / swingarm */}
-          <path d="M300 330 L500 300 L525 334 L300 360 Z" className="mh-fill" />
-          <path d="M260 345 L505 312" className="mh-stroke" />
-          <path d="M260 345 L505 332" className="mh-stroke mh-dim" />
-
-          {/* Chasis principal */}
-          <path d="M505 300 L420 245 L435 165 L640 175 L705 235 L560 300 Z" fill="url(#mh-body)" className="mh-stroke" />
-
-          {/* Motor */}
-          <path d="M430 248 L565 248 L582 332 L418 332 Z" className="mh-stroke" />
-          <path d="M430 248 L565 248 L582 332 L418 332 Z" className="mh-fill" opacity="0.6" />
-          <path d="M452 248 L458 190 L525 185 L548 248" className="mh-stroke" />
-          <path d="M462 205 L535 200" className="mh-stroke mh-dim" />
-          <path d="M466 218 L532 213" className="mh-stroke mh-dim" />
-          <path d="M470 232 L528 228" className="mh-stroke mh-dim" />
-          <line x1="445" y1="275" x2="555" y2="275" className="mh-stroke mh-dim" />
-          <line x1="442" y1="295" x2="560" y2="295" className="mh-stroke mh-dim" />
-          <line x1="438" y1="315" x2="565" y2="315" className="mh-stroke mh-dim" />
-          <circle cx="500" cy="300" r="22" className="mh-stroke mh-dim" />
-
-          {/* Tanque */}
-          <path
-            d="M438 168 C 475 112, 595 112, 648 168 C 618 218, 522 232, 458 212 Z"
-            className="mh-stroke"
-          />
-          <path
-            d="M438 168 C 475 112, 595 112, 648 168 C 618 218, 522 232, 458 212 Z"
-            fill="url(#mh-body)"
-            opacity="0.8"
-          />
-
-          {/* Asiento y colín */}
-          <path
-            d="M628 175 C 700 165, 748 188, 728 225 C 678 238, 640 228, 612 208 Z"
-            className="mh-stroke"
-          />
-          <path d="M728 225 L745 260 L740 345" className="mh-stroke mh-dim" />
-
-          {/* Subchasis y amortiguador */}
-          <path d="M560 248 L525 305" className="mh-stroke mh-dim" />
-          <path d="M705 235 L730 245" className="mh-stroke mh-dim" />
-
-          {/* Dirección, faro y manillar */}
-          <path d="M438 168 L405 150 L365 120" className="mh-stroke" />
-          <path d="M365 120 L335 128" className="mh-stroke" />
-          <path d="M365 120 L352 96" className="mh-stroke" />
-          <path d="M405 150 L388 138 L398 118 L418 132 Z" className="mh-stroke mh-dim" />
-          <circle cx="435" cy="165" r="10" className="mh-stroke mh-dim" />
-
-          {/* Horquillas delanteras */}
-          <path d="M430 170 L700 305" className="mh-stroke" />
-          <path d="M448 178 L718 313" className="mh-stroke" />
-          <path d="M700 305 L740 345" className="mh-stroke" />
-          <path d="M718 313 L740 345" className="mh-stroke" />
-
-          {/* Escape */}
-          <path d="M570 318 C 630 355, 695 365, 770 338" className="mh-stroke" />
-          <path d="M770 338 L800 332" className="mh-stroke" />
-
-          {/* Cadena y coronas/piñón */}
-          <path d="M505 327 C 435 360, 360 372, 305 358" className="mh-stroke mh-accent" />
-          <path d="M505 315 C 435 348, 360 360, 305 346" className="mh-stroke mh-accent" />
-          <circle cx="505" cy="321" r="18" className="mh-stroke mh-dim" />
-          <circle cx="305" cy="352" r="24" className="mh-stroke mh-dim" />
-
-          {/* Pinza de freno delantero */}
-          <path d="M702 305 L726 294 L738 322 L714 333 Z" className="mh-stroke" />
-          <path d="M726 294 L740 345" className="mh-stroke mh-dim" />
-
-          {/* Líneas guía a hotspots */}
-          {parts.map((p) => (
-            <g key={p.key}>
-              <line
-                x1={p.anchor.x * 10}
-                y1={p.anchor.y * 5}
-                x2={p.x * 10}
-                y2={p.y * 5}
-                className={`mh-leader ${activeKey === p.key ? 'is-active' : ''}`}
-                style={{ stroke: p.status.color }}
-              />
-              <circle
-                cx={p.anchor.x * 10}
-                cy={p.anchor.y * 5}
-                r="4.5"
-                style={{ fill: p.status.color }}
-                opacity="0.95"
-              />
-            </g>
-          ))}
-        </svg>
-
-        {parts.map((p) => (
+      <div className="moto-health__legend" role="group" aria-label="Sistemas monitoreados">
+        {parts.map((part) => (
           <button
-            key={p.key}
+            key={part.key}
             type="button"
-            className={`mh-hotspot ${p.status.key} ${activeKey === p.key ? 'is-active' : ''}`}
-            style={{
-              left: `${p.x}%`,
-              top: `${p.y}%`,
-              '--mh-color': p.status.color,
-            }}
-            onClick={() => setActiveKey(p.key)}
-            aria-label={`${p.label}: ${p.status.label}`}
-            title={p.label}
+            className={`moto-health__legend-item${activeKey === part.key ? ' is-active' : ''}`}
+            onClick={() => setActiveKey(part.key)}
+            aria-pressed={activeKey === part.key}
           >
-            <span className="mh-hotspot__dot" />
+            <span
+              className="moto-health__legend-dot"
+              style={{ backgroundColor: part.status.color }}
+              aria-hidden="true"
+            />
+            <span className="moto-health__legend-label">{etiquetaSistema(part)}</span>
+            <span className="moto-health__legend-state">{part.status.label}</span>
           </button>
         ))}
       </div>
@@ -293,7 +166,7 @@ export default function MotoHealthDiagram({
         <div className="moto-health__panel" style={{ '--mh-color': active.status.color }}>
           <div className="moto-health__panel-head">
             <div>
-              <div className="moto-health__title">{active.label}</div>
+              <div className="moto-health__title">{activeLabel}</div>
               <div className="moto-health__status">{active.status.label}</div>
             </div>
             <div className="moto-health__pct">{Math.round(active.pctRemaining)}%</div>
