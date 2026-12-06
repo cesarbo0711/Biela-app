@@ -5,6 +5,7 @@ import {
   Activity,
   ArrowLeft,
   ArrowRight,
+  BadgeDollarSign,
   Bike,
   Bot,
   Briefcase,
@@ -35,6 +36,7 @@ import {
   Sparkles,
   Star,
   Sun,
+  TrendingUp,
   User,
   Wallet,
   WifiOff,
@@ -161,12 +163,16 @@ const TESTIMONIALS = [
 
 const FAQS = [
   {
-    question: '?Puedo usar Biela sin se?al?',
-    answer: 'S?. Biela es Offline-First: puedes consultar tu garaje, guardar documentos en la Guantera y registrar acciones clave sin conexi?n. La app guarda los cambios en tu dispositivo.',
+    question: '¿Cómo calcula Biela el valor estimado de mi moto?',
+    answer: 'El Libro Azul cruza marca, modelo y año de tu moto con reportes reales de compra-venta en tu zona. Calcula el rango en USD con mínimo, máximo y mediana, y si tienes mantenimientos recientes en Biela agrega la etiqueta "Con historial verificado en Biela".',
   },
   {
-    question: '?Qu? pasa cuando vuelve internet?',
-    answer: 'Biela sincroniza autom?ticamente la cola pendiente con tu cuenta cuando recuperas conexi?n. No tienes que repetir los registros ni exportar nada manualmente.',
+    question: '¿Puedo usar Biela sin señal?',
+    answer: 'Sí. Biela es Offline-First: puedes consultar tu garaje, guardar documentos en la Guantera y registrar acciones clave sin conexión. La app guarda los cambios en tu dispositivo.',
+  },
+  {
+    question: '¿Qué pasa cuando vuelve internet?',
+    answer: 'Biela sincroniza automáticamente la cola pendiente con tu cuenta cuando recuperas conexión. No tienes que repetir los registros ni exportar nada manualmente.',
   },
   {
     question: '¿Cómo exporto la Hoja de Vida PDF?',
@@ -1447,7 +1453,7 @@ export default function LandingLobby({ session, isLightMode, toggleTheme }) {
             >
               <div className="landing-pill">
                 <span className="landing-pill-dot" />
-                 NUEVO • HOJA DE VIDA DIGITAL PARA COMPRA-VENTA DE MOTOS
+                 NUEVO • LIBRO AZUL + PASAPORTE DIGITAL PARA TU MOTO
               </div>
 
               <h1 className="landing-title">
@@ -1455,7 +1461,7 @@ export default function LandingLobby({ session, isLightMode, toggleTheme }) {
               </h1>
 
               <p className="landing-subtitle">
-                Escanea tu od?metro con la c?mara (OCR), registra gasolina y mantenimientos en una bit?cora verificable, y lleva el historial real de tu moto listo para compartir o vender con confianza.
+                Consulta el valor de mercado de tu moto con el Libro Azul, registra mantenimientos y gasolina en una bitácora verificable, y comparte tu pasaporte digital con código QR listo para vender con confianza.
               </p>
 
               <div className="landing-hero-actions">
@@ -1463,14 +1469,15 @@ export default function LandingLobby({ session, isLightMode, toggleTheme }) {
                   Crear mi Garaje Gratis <ArrowRight size={18} />
                 </button>
                 <button type="button" className="landing-btn landing-btn-outline landing-btn-xl" onClick={() => scrollTo('#pasaporte')}>
-                  Ver c?mo funciona la bit?cora verificable
+                  Ver cómo funciona la bitácora verificable
                 </button>
               </div>
 
               <div className="landing-trust-row">
-                <span><Check size={15} /> OCR de od?metro</span>
+                <span><Check size={15} /> Libro Azul local</span>
+                <span><Check size={15} /> Pasaporte QR verificable</span>
+                <span><Check size={15} /> Radar de gasolina en vivo</span>
                 <span><Check size={15} /> Offline-First</span>
-                <span><Check size={15} /> Tasa BCV integrada</span>
               </div>
             </motion.div>
 
@@ -1486,13 +1493,14 @@ export default function LandingLobby({ session, isLightMode, toggleTheme }) {
               transition={{ duration: 0.55 }}
             >
               <span className="landing-section-label">PASAPORTE DIGITAL ANTI-TRAMPA</span>
-              <h2>Tu historial real, <em>sin inflar kil?metros.</em></h2>
+              <h2>Tu historial real, <em>sin inflar kilómetros.</em></h2>
               <p>
-                Biela combina <strong>OCR de od?metro</strong> con una <strong>regla de 3 d?as</strong> para registros verificables: solo puedes cargar datos de hoy o hasta 3 d?as atr?s, y el kilometraje no puede retroceder. El resultado es un pasaporte digital cre?ble para ti y para el pr?ximo comprador.
+                Biela combina <strong>OCR de odómetro</strong> con una <strong>regla de 3 días</strong> para registros verificables: solo puedes cargar datos de hoy o hasta 3 días atrás, y el kilometraje no puede retroceder. El resultado es un pasaporte digital creíble, con enlace público y QR, para ti y para el próximo comprador.
               </p>
               <div className="landing-passport-points">
-                <span><Camera size={17} /> OCR de od?metro por c?mara</span>
-                <span><ShieldCheck size={17} /> Regla anti-trampa de 3 d?as</span>
+                <span><Camera size={17} /> OCR de odómetro por cámara</span>
+                <span><QrCode size={17} /> Enlace público y QR en /historial</span>
+                <span><ShieldCheck size={17} /> Regla anti-trampa de 3 días</span>
                 <span><FileText size={17} /> Hoja de Vida PDF verificable</span>
               </div>
               <button type="button" className="landing-btn landing-btn-primary landing-btn-lg" onClick={() => openAuth('register')}>
@@ -1507,7 +1515,7 @@ export default function LandingLobby({ session, isLightMode, toggleTheme }) {
             <div className="landing-section-heading">
               <span className="landing-section-label">ECOSISTEMA BIELA</span>
               <h2>Todo lo que tu moto necesita, en una sola app.</h2>
-              <p>Desde el diagn?stico con IA hasta el registro offline: cada m?dulo resuelve un problema real del motorizado venezolano.</p>
+              <p>Desde el Libro Azul y el Pasaporte QR hasta el Radar en vivo y BujIA: cada módulo resuelve un problema real del motorizado venezolano.</p>
             </div>
 
             <div className="landing-bento">
@@ -1521,18 +1529,18 @@ export default function LandingLobby({ session, isLightMode, toggleTheme }) {
               >
                 <div className="landing-bento-top">
                   <span className="landing-bento-icon"><Bot size={21} /></span>
-                  <span className="landing-bento-tag">IA MULTIMODAL</span>
+                  <span className="landing-bento-tag">BITÁCORA + IA</span>
                 </div>
-                <h3>Diagn?stico Multimodal IA</h3>
-                <p>BujIA entiende texto, foto y voz para orientarte al instante. En una emergencia te da pasos claros y te conecta con ayuda cercana.</p>
+                <h3>Bitácora Preventiva + BujIA</h3>
+                <p>Controla el desgaste por componente, sigue tu rendimiento real Km/L en USD y Bs, y resuelve dudas con diagnóstico mecánico asistido por IA.</p>
                 <div className="landing-emergency-chips">
-                  <span>Texto</span>
-                  <span>Foto de pieza</span>
-                  <span>Voz en ruta</span>
+                  <span>Desgaste</span>
+                  <span>Km/L USD/Bs</span>
+                  <span>Diagnóstico IA</span>
                 </div>
                 <div className="landing-emergency-reply">
                   <span><Bot size={15} /> BujIA</span>
-                  <p>Env?ame una foto o dime qu? pas?. Te respondo con diagn?stico y pr?ximos pasos.</p>
+                  <p>Envíame una foto o dime qué pasó. Te respondo con diagnóstico y próximos pasos.</p>
                 </div>
               </motion.article>
 
@@ -1546,14 +1554,14 @@ export default function LandingLobby({ session, isLightMode, toggleTheme }) {
               >
                 <div className="landing-bento-top">
                   <span className="landing-bento-icon"><Fuel size={21} /></span>
-                  <span className="landing-bento-tag">BCV</span>
+                  <span className="landing-bento-tag">EN VIVO</span>
                 </div>
-                <h3>Radar y Calculadora de Combustible</h3>
-                <p>Ubica bombas cercanas y calcula tu carga en USD o Bs con tasa BCV antes de pagar.</p>
+                <h3>Radar de Gasolina en Vivo</h3>
+                <p>Estaciones activas con tipo de surtido (Dólares / Subsidiada), nivel de cola y reportes verificados en tiempo real.</p>
                 <div className="landing-store-list">
-                  <span><MapPin size={14} /> Bombas abiertas cerca de ti</span>
-                  <span><Wallet size={14} /> C?lculo USD / Bs al instante</span>
-                  <span><Navigation size={14} /> Ruta directa desde el mapa</span>
+                  <span><MapPin size={14} /> Estaciones activas y tipo de surtido</span>
+                  <span><Wallet size={14} /> Nivel de cola y reportes verificados</span>
+                  <span><Navigation size={14} /> Cálculo USD / Bs con tasa BCV</span>
                 </div>
                 <button type="button" className="landing-bento-link" onClick={() => openAuth('register')}>
                   Ver radar <ArrowRight size={15} />
@@ -1569,14 +1577,14 @@ export default function LandingLobby({ session, isLightMode, toggleTheme }) {
                 whileHover={{ y: -5 }}
               >
                 <div className="landing-bento-top">
-                  <span className="landing-bento-icon"><ShieldCheck size={21} /></span>
-                  <span className="landing-bento-tag">REGLA 3 D?AS</span>
+                  <span className="landing-bento-icon"><QrCode size={21} /></span>
+                  <span className="landing-bento-tag">PASAPORTE /HISTORIAL</span>
                 </div>
-                <h3>Historial Verificable (Regla 3 D?as)</h3>
-                <p>Bit?cora anti-trampa: registros recientes, od?metro sin retrocesos y evidencia lista para tu pasaporte digital.</p>
+                <h3>Pasaporte Vehicular Verificable</h3>
+                <p>Enlace público y código QR con tu historial real de aceite y kilometraje para vender o comprar motos usadas sin engaños.</p>
                 <div className="landing-finance-values">
-                  <div><span>Ventana</span><strong>Hoy / 3 d?as</strong></div>
-                  <div><span>Od?metro</span><strong>Sin retroceso</strong></div>
+                  <div><span>Enlace</span><strong>QR público</strong></div>
+                  <div><span>Historial</span><strong>Verificable</strong></div>
                 </div>
               </motion.article>
 
@@ -1592,8 +1600,8 @@ export default function LandingLobby({ session, isLightMode, toggleTheme }) {
                   <span className="landing-bento-icon"><WifiOff size={21} /></span>
                   <span className="landing-bento-tag">OFFLINE-FIRST</span>
                 </div>
-                <h3>Guantera y Operaci?n Offline</h3>
-                <p>Guarda documentos, fotos y registros aunque no tengas se?al. Biela sincroniza autom?ticamente cuando vuelve la conexi?n.</p>
+                <h3>Guantera y Operación Offline</h3>
+                <p>Guarda documentos, fotos y registros aunque no tengas señal. Biela sincroniza automáticamente cuando vuelve la conexión.</p>
                 <div className="landing-radar-content">
                   <div className="landing-health-mini">
                     <span><FileText size={15} /> Documentos <strong>Listos</strong></span>
@@ -1601,8 +1609,8 @@ export default function LandingLobby({ session, isLightMode, toggleTheme }) {
                     <span><RefreshCw size={15} /> Sync <strong>Auto</strong></span>
                   </div>
                   <div className="landing-radar-mini">
-                    <div className="landing-radar-mini-head"><WifiOff size={15} /> Sin se?al <span /></div>
-                    <p>Tu garaje sigue funcionando y se pone al d?a al reconectar.</p>
+                    <div className="landing-radar-mini-head"><WifiOff size={15} /> Sin señal <span /></div>
+                    <p>Tu garaje sigue funcionando y se pone al día al reconectar.</p>
                   </div>
                 </div>
               </motion.article>
@@ -1619,13 +1627,37 @@ export default function LandingLobby({ session, isLightMode, toggleTheme }) {
                   <span className="landing-bento-icon"><Navigation size={21} /></span>
                   <span className="landing-bento-tag">GPS</span>
                 </div>
-                <h3>Telemetr?a y Rodadas GPS</h3>
-                <p>Mide distancia y tiempo real de tus rodadas y convierte ese recorrido en datos ?tiles para tu bit?cora.</p>
+                <h3>Telemetría y Rodadas GPS</h3>
+                <p>Mide distancia y tiempo real de tus rodadas y convierte ese recorrido en datos útiles para tu bitácora.</p>
                 <div className="landing-store-list">
-                  <span><Activity size={14} /> Distancia y duraci?n en vivo</span>
-                  <span><Gauge size={14} /> Impacto real en el od?metro</span>
-                  <span><ShieldCheck size={14} /> Historial listo para auditor?a</span>
+                  <span><Activity size={14} /> Distancia y duración en vivo</span>
+                  <span><Gauge size={14} /> Impacto real en el odómetro</span>
+                  <span><ShieldCheck size={14} /> Historial listo para auditoría</span>
                 </div>
+              </motion.article>
+
+              <motion.article
+                className="landing-bento-card landing-bento-libro"
+                initial={{ opacity: 0, y: 18 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, amount: 0.2 }}
+                transition={{ duration: 0.45, delay: 0.25 }}
+                whileHover={{ y: -5 }}
+              >
+                <div className="landing-bento-top">
+                  <span className="landing-bento-icon"><BadgeDollarSign size={21} /></span>
+                  <span className="landing-bento-tag">LIBRO AZUL</span>
+                </div>
+                <h3>Libro Azul Local</h3>
+                <p>Referencia de precios de compra-venta basada en reportes reales del mercado venezolano.</p>
+                <div className="landing-store-list">
+                  <span><TrendingUp size={14} /> Rango estimado en USD</span>
+                  <span><MapPin size={14} /> Precios reales de tu zona</span>
+                  <span><ShieldCheck size={14} /> Con historial verificado</span>
+                </div>
+                <button type="button" className="landing-bento-link" onClick={() => openAuth('register')}>
+                  Ver mi valor <ArrowRight size={15} />
+                </button>
               </motion.article>
             </div>
           </section>
@@ -1644,10 +1676,10 @@ export default function LandingLobby({ session, isLightMode, toggleTheme }) {
                 <span>UNA SOLA APP PARA CADA RUTA</span>
               </div>
               <div className="landing-impact-metrics">
-                <div><strong>100%</strong><span>Offline-First</span></div>
-                <div><strong>OCR + 3 D?as</strong><span>Regla anti-trampa</span></div>
-                <div><strong>USD / Bs</strong><span>Tasa BCV</span></div>
-                <div><strong>24/7</strong><span>Asistencia IA</span></div>
+                <div><strong>Libro Azul</strong><span>Precios reales</span></div>
+                <div><strong>QR</strong><span>Pasaporte vehicular</span></div>
+                <div><strong>En vivo</strong><span>Radar de gasolina</span></div>
+                <div><strong>BujIA</strong><span>Bitácora + IA</span></div>
               </div>
             </motion.div>
           </section>

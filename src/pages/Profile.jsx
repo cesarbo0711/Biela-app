@@ -23,8 +23,10 @@ import {
   MapPinned,
   BookOpen,
   Shield,
+  MessageSquarePlus,
 } from 'lucide-react';
 import GuanteraDigital from '../components/GuanteraDigital';
+import ModalSugerencias from '../components/ModalSugerencias';
 import { obtenerResumenGuantera } from '../utils/guantera';
 import {
   AVATAR_STYLE_DEFAULT,
@@ -212,6 +214,7 @@ export default function Profile({ usuario, isLightMode, toggleTheme }) {
   const [subiendoAvatar, setSubiendoAvatar] = useState(false);
   const [avatarError, setAvatarError] = useState('');
   const [guiaOpen, setGuiaOpen] = useState(false);
+  const [modalSugerenciasAbierto, setModalSugerenciasAbierto] = useState(false);
 
   const semillaInicial = crearSemilla();
   const [perfil, setPerfil] = useState({
@@ -431,6 +434,14 @@ export default function Profile({ usuario, isLightMode, toggleTheme }) {
           <span>Guía del Piloto Biela</span>
           <ChevronRight size={16} strokeWidth={1.75} className="profile-guide-menu-arrow" />
         </button>
+        <button
+          type="button"
+          className="btn-menu-item gpane"
+          onClick={() => setModalSugerenciasAbierto(true)}
+        >
+          <MessageSquarePlus size={18} strokeWidth={1.8} />
+          <span>Enviar sugerencias o reportar</span>
+        </button>
         {perfil?.es_admin === true && (
           <button type="button" className="btn-menu-item gpane" onClick={() => navigate('/admin')}>
             <Shield size={18} strokeWidth={1.8} />
@@ -566,6 +577,11 @@ export default function Profile({ usuario, isLightMode, toggleTheme }) {
         open={guiaOpen}
         onClose={() => setGuiaOpen(false)}
         onRepeatTour={repetirRecorrido}
+      />
+
+      <ModalSugerencias
+        isOpen={modalSugerenciasAbierto}
+        onClose={() => setModalSugerenciasAbierto(false)}
       />
 
       {mostrarGuantera && (

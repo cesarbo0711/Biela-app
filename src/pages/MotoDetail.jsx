@@ -6,6 +6,7 @@ import { supabase } from '../supabase';
 import './MotoDetail.css';
 import ModalSurtirGasolina from "./ModalSurtirGasolina.jsx";
 import MotoHealthDiagram from '../components/MotoHealthDiagram.jsx';
+import LibroAzulCard from '../components/LibroAzulCard.jsx';
 import { MotoDetailSkeleton } from '../components/BielaSkeletons.jsx';
 import TarjetaRodadaShare from '../components/TarjetaRodadaShare';
 import ModalEmergenciaRuta from '../components/ModalEmergenciaRuta';
@@ -659,6 +660,9 @@ if (!moto) return <div className="min-h-screen flex items-center justify-center 
               >
                 <Download size={16} strokeWidth={2.1} /> Hoja de Vida
               </button>
+            </div>
+            <div className="mt-3">
+              <LibroAzulCard moto={moto} historial={historial} />
             </div>
           </div>
 

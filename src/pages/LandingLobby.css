@@ -2870,3 +2870,7 @@ body.light-mode .auth-alert-error {
 @media (max-width: 1024px) { .landing-bento-gps { grid-column: span 2; } }
 @media (max-width: 720px) { .landing-bento-gps { grid-column: span 1; } }
 :root.light-mode .landing-bento-gps .landing-bento-icon, body.light-mode .landing-bento-gps .landing-bento-icon { background: #fff1ea; color: #d96f45; border-color: #ffd9c9; }
+
+/* Libro Azul bento card */
+.landing-bento-libro .landing-bento-icon { background: rgba(132, 204, 22, 0.1); color: #a3e635; border: 1px solid rgba(132, 204, 22, 0.2); }
+:root.light-mode .landing-bento-libro .landing-bento-icon, body.light-mode .landing-bento-libro .landing-bento-icon { background: #fff1ea; color: #d96f45; border-color: #ffd9c9; }
