@@ -82,6 +82,15 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
+.biela-map.leaflet-container {
+  width: 100% !important;
+  height: 100% !important;
+  min-height: 100%;
+  z-index: 1;
+  background: var(--bg-base);
+  font-family: inherit;
+}
+
 .biela-map .leaflet-tile-pane {
   filter: invert(90%) hue-rotate(180deg) brightness(95%) contrast(85%);
 }

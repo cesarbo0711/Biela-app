@@ -19,12 +19,14 @@ function AppContent({ session, isLightMode, toggleTheme }) {
   const location = useLocation();
   const esHistorialPublico = location.pathname.startsWith('/historial/');
   const esRodada = location.pathname.startsWith('/rodada/');
+  const esMapa = location.pathname.startsWith('/mapa');
   const mostrarNavbar = Boolean(session) && !esHistorialPublico && !esRodada;
+  const agregarPaddingInferior = mostrarNavbar && !esMapa;
 
   return (
     <div className="min-h-screen transition-colors duration-300">
       <div className="min-h-screen bg-[var(--bg-base)] text-[var(--text-main)]">
-        <div className={mostrarNavbar ? 'pb-24' : undefined}>
+        <div className={agregarPaddingInferior ? 'pb-24' : undefined}>
           <Routes>
             <Route path="/historial/:id" element={<PublicVehicleHistory />} />
             {session ? (

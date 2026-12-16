@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { MapContainer, TileLayer, Marker, Polyline, Popup, Tooltip, useMapEvents } from 'react-leaflet';
+import { MapContainer, TileLayer, Marker, Polyline, Popup, Tooltip, useMap, useMapEvents } from 'react-leaflet';
 import L from 'leaflet';
 import {
   AlertTriangle,
@@ -63,6 +63,89 @@ function MapViewportTracker({ onZoomChange }) {
   useEffect(() => {
     onZoomChange(map.getZoom());
   }, [map, onZoomChange]);
+
+  return null;
+}
+
+function MapResizeSync() {
+  const map = useMap();
+
+  useEffect(() => {
+    const invalidar = () => map.invalidateSize({ pan: false });
+    const contenedor = map.getContainer();
+    const padre = contenedor?.parentElement;
+    const observer = typeof ResizeObserver !== 'undefined' && padre
+      ? new ResizeObserver(invalidar)
+      : null;
+
+    observer?.observe(padre);
+    const temporizador = window.setTimeout(invalidar, 180);
+    window.addEventListener('orientationchange', invalidar);
+
+    return () => {
+      window.clearTimeout(temporizador);
+      window.removeEventListener('orientationchange', invalidar);
+      observer?.disconnect();
+    };
+  }, [map]);
+
+  return null;
+}
+
+function MapInteraccionTracker({ interaccionRef }) {
+  const listoRef = useRef(false);
+
+  useEffect(() => {
+    const temporizador = window.setTimeout(() => { listoRef.current = true; }, 700);
+    return () => window.clearTimeout(temporizador);
+  }, []);
+
+  useMapEvents({
+    dragstart: () => {
+      if (listoRef.current) interaccionRef.current = true;
+    },
+    zoomstart: () => {
+      if (listoRef.current) interaccionRef.current = true;
+    },
+  });
+
+  return null;
+}
+
+function MapEncuadreInicial({ estaciones, interaccionRef }) {
+  const map = useMap();
+  const encuadreHechoRef = useRef(false);
+
+  useEffect(() => {
+    if (encuadreHechoRef.current || interaccionRef.current || !estaciones.length) return;
+
+    const puntos = estaciones
+      .map((estacion) => [Number(estacion.latitud), Number(estacion.longitud)])
+      .filter(([lat, lng]) => Number.isFinite(lat) && Number.isFinite(lng));
+
+    if (!puntos.length) return;
+
+    encuadreHechoRef.current = true;
+
+    const encuadrar = () => {
+      map.invalidateSize({ pan: false });
+
+      if (puntos.length === 1) {
+        map.setView(puntos[0], 13, { animate: false });
+        return;
+      }
+
+      map.fitBounds(L.latLngBounds(puntos), {
+        paddingTopLeft: [24, 150],
+        paddingBottomRight: [24, 190],
+        maxZoom: 13,
+        animate: false,
+      });
+    };
+
+    const temporizador = window.setTimeout(encuadrar, 140);
+    return () => window.clearTimeout(temporizador);
+  }, [estaciones, interaccionRef, map]);
 
   return null;
 }
@@ -283,6 +366,7 @@ function estadoTheme(estado) {
 export default function MapaGasolina() {
   const mapRef = useRef(null);
   const marcadoresRef = useRef(new Map());
+  const interaccionMapaRef = useRef(false);
   
   const [estacionesFull, setEstacionesFull] = useState([]);
   const [cargando, setCargando] = useState(true);
@@ -292,7 +376,6 @@ export default function MapaGasolina() {
   const [filtroActivo, setFiltroActivo] = useState('Todas'); 
   const [modoAgregar, setModoAgregar] = useState(false);
   const [busquedaMapa, setBusquedaMapa] = useState('');
-  const [buscadorAbierto, setBuscadorAbierto] = useState(false);
   const [anchoVentana, setAnchoVentana] = useState(
     () => (typeof window === 'undefined' ? 1024 : window.innerWidth),
   );
@@ -322,7 +405,7 @@ export default function MapaGasolina() {
   const [ubicacionPiloto, setUbicacionPiloto] = useState(null);
   const [estadoUbicacion, setEstadoUbicacion] = useState('cargando');
   const [mostrarCercanas, setMostrarCercanas] = useState(true);
-  const [zoom, setZoom] = useState(14);
+  const [zoom, setZoom] = useState(13);
 
   // PLANIFICADOR DE RUTA
   const [mostrarRuta, setMostrarRuta] = useState(false);
@@ -343,11 +426,7 @@ export default function MapaGasolina() {
     ? 'Necesitamos tu ubicación para trazar la ruta.'
     : '');
   const busquedaNormalizada = normalizarTexto(busquedaMapa);
-  const ocultarSecundarios = anchoVentana < 380 && buscadorAbierto;
-  const anchoBuscador = Math.max(
-    120,
-    Math.min(280, anchoVentana - 24 - 8 - (ocultarSecundarios ? 44 : 144)),
-  );
+  const anchoBuscador = Math.max(140, Math.min(300, anchoVentana - 128));
 
   useEffect(() => {
     const actualizarAncho = () => setAnchoVentana(window.innerWidth);
@@ -882,55 +961,39 @@ export default function MapaGasolina() {
   };
 
   return (
-    <div className="biela-fade-in relative h-[100dvh] w-full overflow-hidden bg-[var(--bg-base)] text-[var(--text-main)]">
-      <div className="absolute inset-x-3 top-3 z-[1000] flex items-center gap-2">
+    <div
+      className="biela-fade-in relative h-[100dvh] min-h-0 w-full overflow-hidden bg-[var(--bg-base)] text-[var(--text-main)]"
+      style={{
+        '--map-hud-top': 'calc(env(safe-area-inset-top, 0px) + 0.75rem)',
+        '--map-hud-row2': 'calc(env(safe-area-inset-top, 0px) + 4.25rem)',
+        '--map-hud-panels': 'calc(env(safe-area-inset-top, 0px) + 7rem)',
+      }}
+    >
+      <div className="absolute inset-x-3 top-[var(--map-hud-top)] z-[1000] flex items-center gap-2">
         <div className="min-w-0 flex-1">
           <Search
             value={busquedaMapa}
             onChange={setBusquedaMapa}
-            onOpenChange={setBuscadorAbierto}
             onClear={() => setBusquedaMapa('')}
             width={anchoBuscador}
           />
         </div>
 
-        {!modoAgregar && !ocultarSecundarios && (
-          <>
-            <button
-              type="button"
-              onClick={() => {
-                setMostrarCalculadora((visible) => !visible);
-                setMostrarRuta(false);
-                setBuscandoDestino(false);
-                setSugerenciasRuta([]);
-              }}
-              aria-label="Abrir calculadora de litros"
-              aria-expanded={mostrarCalculadora}
-              className={`grid h-11 w-11 shrink-0 place-items-center rounded-full border shadow-lg backdrop-blur-xl transition-colors ${mostrarCalculadora
-                ? 'border-lime-500/40 bg-lime-500/10 text-lime-600 dark:text-lime-300'
+        {!modoAgregar && (
+          <button
+            type="button"
+            onClick={centrarEnPiloto}
+            aria-label="Centrar en mi ubicación"
+            className={`grid h-11 w-11 shrink-0 place-items-center rounded-full border shadow-lg backdrop-blur-xl transition-colors ${
+              ubicacionPiloto
+                ? 'border-lime-500/40 bg-[var(--bg-surface)]/90 text-lime-600 dark:text-lime-300'
                 : 'border-[var(--border-color)] bg-[var(--bg-surface)]/85 text-[var(--text-muted)]'
-              }`}
-            >
-              <Calculator size={18} strokeWidth={1.75} />
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setMostrarRuta((visible) => !visible);
-                setMostrarCalculadora(false);
-                setBuscandoDestino(false);
-                setSugerenciasRuta([]);
-              }}
-              aria-label="Abrir planificador de ruta"
-              aria-expanded={mostrarRuta}
-              className={`grid h-11 w-11 shrink-0 place-items-center rounded-full border shadow-lg backdrop-blur-xl transition-colors ${mostrarRuta
-                ? 'border-lime-500/40 bg-lime-500/10 text-lime-600 dark:text-lime-300'
-                : 'border-[var(--border-color)] bg-[var(--bg-surface)]/85 text-[var(--text-muted)]'
-              }`}
-            >
-              <Route size={18} strokeWidth={1.75} />
-            </button>
-          </>
+            }`}
+          >
+            {estadoUbicacion === 'cargando'
+              ? <Loader2 size={18} className="animate-spin" />
+              : <Crosshair size={18} strokeWidth={1.75} />}
+          </button>
         )}
 
         <button
@@ -944,32 +1007,73 @@ export default function MapaGasolina() {
       </div>
 
         {!modoAgregar && (
-          <div className="absolute inset-x-3 top-[64px] z-[1000] flex gap-2 overflow-x-auto pb-1 scrollbar-hide">
-            {[
-              { id: 'Todas', label: 'Todas', Icono: Globe },
-              { id: 'Surtiendo', label: 'Surtiendo', Icono: CheckCircle2 },
-              { id: 'Dólares', label: 'Dólares', Icono: DollarSign },
-              { id: 'Subsidiada', label: 'Subsidiada', Icono: Fuel },
-              { id: 'Gasoil', label: 'Gasoil', Icono: Droplet },
-            ].map(({ id, label, Icono }) => (
+          <div className="absolute inset-x-3 top-[var(--map-hud-row2)] z-[1000] flex items-center gap-2">
+            <div className="min-w-0 flex-1 overflow-x-auto pb-1 scrollbar-hide">
+              <div className="flex w-max gap-2">
+                {[
+                  { id: 'Todas', label: 'Todas', Icono: Globe },
+                  { id: 'Surtiendo', label: 'Surtiendo', Icono: CheckCircle2 },
+                  { id: 'Dólares', label: 'Dólares', Icono: DollarSign },
+                  { id: 'Subsidiada', label: 'Subsidiada', Icono: Fuel },
+                  { id: 'Gasoil', label: 'Gasoil', Icono: Droplet },
+                ].map(({ id, label, Icono }) => (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => setFiltroActivo(id)}
+                    className={`inline-flex min-h-10 items-center gap-1.5 rounded-full border px-3 text-[11px] font-bold whitespace-nowrap transition-colors ${
+                      filtroActivo === id
+                        ? 'border-transparent bg-lime-500 text-black'
+                        : 'border-[var(--border-color)] bg-[var(--bg-surface)]/85 text-[var(--text-muted)]'
+                    }`}
+                  >
+                    <Icono size={13} /> {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex shrink-0 items-center gap-1.5">
               <button
-                key={id}
                 type="button"
-                onClick={() => setFiltroActivo(id)}
-                className={`inline-flex min-h-10 items-center gap-1.5 rounded-full border px-3 text-[11px] font-bold whitespace-nowrap transition-colors ${
-                  filtroActivo === id
-                    ? 'border-transparent bg-lime-500 text-black'
-                    : 'border-[var(--border-color)] text-[var(--text-muted)]'
+                onClick={() => {
+                  setMostrarCalculadora((visible) => !visible);
+                  setMostrarRuta(false);
+                  setBuscandoDestino(false);
+                  setSugerenciasRuta([]);
+                }}
+                aria-label="Abrir calculadora de litros"
+                aria-expanded={mostrarCalculadora}
+                className={`grid h-9 w-9 place-items-center rounded-full border shadow-lg backdrop-blur-xl transition-colors ${mostrarCalculadora
+                  ? 'border-lime-500/40 bg-lime-500/10 text-lime-600 dark:text-lime-300'
+                  : 'border-[var(--border-color)] bg-[var(--bg-surface)]/85 text-[var(--text-muted)]'
                 }`}
               >
-                <Icono size={13} /> {label}
+                <Calculator size={16} strokeWidth={1.75} />
               </button>
-            ))}
+              <button
+                type="button"
+                onClick={() => {
+                  setMostrarRuta((visible) => !visible);
+                  setMostrarCalculadora(false);
+                  setBuscandoDestino(false);
+                  setSugerenciasRuta([]);
+                }}
+                aria-label="Abrir planificador de ruta"
+                aria-expanded={mostrarRuta}
+                className={`grid h-9 w-9 place-items-center rounded-full border shadow-lg backdrop-blur-xl transition-colors ${mostrarRuta
+                  ? 'border-lime-500/40 bg-lime-500/10 text-lime-600 dark:text-lime-300'
+                  : 'border-[var(--border-color)] bg-[var(--bg-surface)]/85 text-[var(--text-muted)]'
+                }`}
+              >
+                <Route size={16} strokeWidth={1.75} />
+              </button>
+            </div>
           </div>
         )}
 
         {busquedaNormalizada.length >= 2 && (
-          <div className="absolute inset-x-3 top-[112px] z-[1200] overflow-hidden rounded-2xl border border-[var(--border-color)] bg-[var(--bg-surface)]/95 shadow-2xl backdrop-blur-xl">
+          <div className="absolute inset-x-3 top-[var(--map-hud-panels)] z-[1200] overflow-hidden rounded-2xl border border-[var(--border-color)] bg-[var(--bg-surface)]/95 shadow-2xl backdrop-blur-xl">
             {resultadosBusqueda.length > 0 ? (
               <div className="max-h-[42dvh] overflow-y-auto">
                 {resultadosBusqueda.map((bomba, indice) => {
@@ -981,7 +1085,6 @@ export default function MapaGasolina() {
                       onClick={() => {
                         enfocarEstacion(bomba);
                         setBusquedaMapa('');
-                        setBuscadorAbierto(false);
                       }}
                       className={`flex w-full items-center gap-3 px-3 py-3 text-left transition-colors hover:bg-[var(--bg-base)]/70 ${indice > 0 ? 'border-t border-[var(--border-color)]' : ''}`}
                     >
@@ -1010,7 +1113,7 @@ export default function MapaGasolina() {
         )}
 
         {mostrarCalculadora && !modoAgregar && (
-          <div className="absolute right-3 top-[112px] z-[2100] max-h-[calc(100dvh-8rem)] w-[calc(100vw-1.5rem)] max-w-sm overflow-y-auto rounded-2xl border border-[var(--border-color)] bg-[var(--bg-surface)]/95 p-4 shadow-2xl backdrop-blur-xl">
+          <div className="absolute right-3 top-[var(--map-hud-panels)] z-[2100] max-h-[calc(100dvh-8rem)] w-[calc(100vw-1.5rem)] max-w-sm overflow-y-auto rounded-2xl border border-[var(--border-color)] bg-[var(--bg-surface)]/95 p-4 shadow-2xl backdrop-blur-xl">
             <div className="mb-3 flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <span className="grid h-8 w-8 place-items-center rounded-full border border-lime-500/30 bg-lime-500/10 text-lime-600 dark:text-lime-300">
@@ -1117,7 +1220,7 @@ export default function MapaGasolina() {
         )}
 
         {mostrarRuta && !modoAgregar && (
-          <div className="absolute right-3 top-[112px] z-[2100] max-h-[calc(100dvh-8rem)] w-[calc(100vw-1.5rem)] max-w-md overflow-y-auto rounded-2xl border border-[var(--border-color)] bg-[var(--bg-surface)]/95 p-4 shadow-2xl backdrop-blur-xl">
+          <div className="absolute right-3 top-[var(--map-hud-panels)] z-[2100] max-h-[calc(100dvh-8rem)] w-[calc(100vw-1.5rem)] max-w-md overflow-y-auto rounded-2xl border border-[var(--border-color)] bg-[var(--bg-surface)]/95 p-4 shadow-2xl backdrop-blur-xl">
             <div className="mb-3 flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <span className="grid h-8 w-8 place-items-center rounded-full border border-lime-500/30 bg-lime-500/10 text-lime-600 dark:text-lime-300">
@@ -1244,7 +1347,10 @@ export default function MapaGasolina() {
           </div>
         )}
 
-        <MapContainer ref={mapRef} center={defaultCenter} zoom={14} zoomControl={false} className="biela-map h-full w-full">
+        <MapContainer ref={mapRef} center={defaultCenter} zoom={13} zoomControl={false} className="biela-map h-full w-full">
+          <MapResizeSync />
+          <MapInteraccionTracker interaccionRef={interaccionMapaRef} />
+          <MapEncuadreInicial estaciones={estacionesFull} interaccionRef={interaccionMapaRef} />
           <MapViewportTracker onZoomChange={setZoom} />
           {modoAgregar && <MapCenterTracker onCenterChange={setCentroActual} />}
           <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" attribution="" />
@@ -1447,25 +1553,6 @@ export default function MapaGasolina() {
             );
           })}
         </MapContainer>
-
-        {!modoAgregar && (
-          <div className="absolute right-3 bottom-[164px] z-[1000] flex flex-col items-end gap-2">
-            <button
-              type="button"
-              onClick={centrarEnPiloto}
-              aria-label="Centrar en mi ubicación"
-              className={`grid h-11 w-11 place-items-center rounded-full border shadow-lg backdrop-blur-xl transition-colors ${
-                ubicacionPiloto
-                  ? 'border-lime-500/40 bg-[var(--bg-surface)]/90 text-lime-600 dark:text-lime-300'
-                  : 'border-[var(--border-color)] bg-[var(--bg-surface)]/90 text-[var(--text-muted)]'
-              }`}
-            >
-              {estadoUbicacion === 'cargando'
-                ? <Loader2 size={18} className="animate-spin" />
-                : <Crosshair size={18} strokeWidth={1.75} />}
-            </button>
-          </div>
-        )}
 
         {!modoAgregar && (
           <div className="absolute bottom-[84px] inset-x-3 z-[999] overflow-hidden rounded-2xl border border-[var(--border-color)] bg-[var(--bg-surface)]/92 shadow-2xl backdrop-blur-xl">

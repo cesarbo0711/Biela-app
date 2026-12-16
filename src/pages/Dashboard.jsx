@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   ChevronRight,
@@ -14,6 +14,7 @@ import { supabase } from '../supabase';
 import Garage from './Garage';
 import AppWalkthrough from '../components/AppWalkthrough';
 import BienvenidaPiloto from '../components/BienvenidaPiloto';
+import Checklist from '../components/Checklist';
 import { GarageSkeleton } from '../components/BielaSkeletons.jsx';
 import { OFFLINE_SYNC_EVENT, getLocalCache, saveLocalCache } from '../utils/offlineStore';
 import './Dashboard.css';
@@ -47,6 +48,10 @@ export default function Dashboard({ usuario }) {
   const [motos, setMotos] = useState([]);
   const [servicios, setServicios] = useState([]);
   const [estaciones, setEstaciones] = useState([]);
+  const [pendientes, setPendientes] = useState([]);
+  const pendientesRef = useRef([]);
+  const cargaPendientesRef = useRef(0);
+  const deseadoTemporalRef = useRef(new Map());
   const [perfil, setPerfil] = useState(null);
   const [motoActivaId, setMotoActivaId] = useState(null);
   const [mostrarBienvenida, setMostrarBienvenida] = useState(false);
@@ -214,6 +219,39 @@ export default function Dashboard({ usuario }) {
     };
   }, [cargarDatos]);
 
+  const cargarPendientes = useCallback(async () => {
+    const solicitud = ++cargaPendientesRef.current;
+    if (!usuario?.id || !motoActivaId) {
+      setPendientes([]);
+      return;
+    }
+
+    try {
+      const { data, error } = await supabase
+        .from('pendientes_moto')
+        .select('id, texto, completado, created_at')
+        .eq('moto_id', motoActivaId)
+        .eq('user_id', usuario.id)
+        .order('created_at', { ascending: true });
+
+      if (error) throw error;
+      if (solicitud !== cargaPendientesRef.current) return;
+      setPendientes(Array.isArray(data) ? data : []);
+    } catch (err) {
+      if (solicitud !== cargaPendientesRef.current) return;
+      console.error('Error cargando pendientes de la moto:', err);
+      setPendientes([]);
+    }
+  }, [motoActivaId, usuario]);
+
+  useEffect(() => {
+    Promise.resolve().then(cargarPendientes);
+  }, [cargarPendientes]);
+
+  useEffect(() => {
+    pendientesRef.current = pendientes;
+  }, [pendientes]);
+
   const finalizarTour = async () => {
     if (!usuario?.id) return;
     localStorage.setItem(`biela_tour_visto_${usuario.id}`, 'true');
@@ -252,6 +290,114 @@ export default function Dashboard({ usuario }) {
   const resumen = motoActiva
     ? `${motoActiva.marca} ${motoActiva.modelo} · ${formatearKm(motoActiva.kilometraje)} km`
     : (ritmoSemanal ? `Ritmo semanal ~${ritmoSemanal} km` : 'Configura tu primera moto');
+
+  const alternarPendiente = useCallback(async (id, nuevoEstado) => {
+    if (!usuario?.id || !id) return;
+    const completado = Boolean(nuevoEstado);
+    const esTemporal = String(id).startsWith('temp-');
+
+    setPendientes((prev) => prev.map((pendiente) => (
+      pendiente.id === id ? { ...pendiente, completado } : pendiente
+    )));
+
+    if (esTemporal) {
+      deseadoTemporalRef.current.set(id, completado);
+      return;
+    }
+
+    const { error } = await supabase
+      .from('pendientes_moto')
+      .update({ completado })
+      .eq('id', id)
+      .eq('user_id', usuario.id);
+
+    if (error) {
+      console.error('Error actualizando pendiente de la moto:', error);
+      setPendientes((prev) => prev.map((pendiente) => (
+        pendiente.id === id ? { ...pendiente, completado: !completado } : pendiente
+      )));
+    }
+  }, [usuario]);
+
+  const agregarPendiente = useCallback(async (texto) => {
+    const limpio = String(texto || '').trim();
+    if (!limpio || !motoActiva?.id || !usuario?.id) return;
+
+    const tempId = `temp-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    const optimista = {
+      id: tempId,
+      texto: limpio,
+      completado: false,
+      created_at: new Date().toISOString(),
+    };
+    setPendientes((prev) => [...prev, optimista]);
+
+    const { data, error } = await supabase
+      .from('pendientes_moto')
+      .insert([{
+        moto_id: motoActiva.id,
+        user_id: usuario.id,
+        texto: limpio,
+        completado: false,
+      }])
+      .select('id, texto, completado, created_at')
+      .single();
+
+    if (error || !data) {
+      console.error('Error agregando pendiente de la moto:', error);
+      deseadoTemporalRef.current.delete(tempId);
+      setPendientes((prev) => prev.filter((pendiente) => pendiente.id !== tempId));
+      return;
+    }
+
+    const completadoFinal = deseadoTemporalRef.current.get(tempId) === true;
+    deseadoTemporalRef.current.delete(tempId);
+    let fila = { ...data, completado: false };
+
+    if (completadoFinal) {
+      const { error: updateError } = await supabase
+        .from('pendientes_moto')
+        .update({ completado: true })
+        .eq('id', data.id)
+        .eq('user_id', usuario.id);
+
+      if (updateError) {
+        console.error('Error completando pendiente recién agregado:', updateError);
+      } else {
+        fila = { ...fila, completado: true };
+      }
+    }
+
+    setPendientes((prev) => prev.map((pendiente) => (
+      pendiente.id === tempId ? fila : pendiente
+    )));
+  }, [motoActiva, usuario]);
+
+  const limpiarPendientesCompletados = useCallback(async () => {
+    const motoId = motoActiva?.id;
+    if (!usuario?.id || !motoId) return;
+
+    const completados = pendientesRef.current.filter((pendiente) => pendiente.completado);
+    const idsReales = completados
+      .map((pendiente) => pendiente.id)
+      .filter((id) => !String(id).startsWith('temp-'));
+
+    setPendientes((prev) => prev.filter((pendiente) => !pendiente.completado));
+
+    if (idsReales.length === 0) return;
+
+    const { error } = await supabase
+      .from('pendientes_moto')
+      .delete()
+      .in('id', idsReales)
+      .eq('moto_id', motoId)
+      .eq('user_id', usuario.id);
+
+    if (error) {
+      console.error('Error limpiando pendientes completados:', error);
+      cargarPendientes();
+    }
+  }, [motoActiva, usuario, cargarPendientes]);
 
   const abrirRodada = () => {
     if (motoActiva) navigate(`/rodada/${motoActiva.id}`);
@@ -320,6 +466,20 @@ export default function Dashboard({ usuario }) {
               setAbrirModalAdd={setAbrirModalVehiculo}
               onMotoActivaChange={setMotoActivaId}
             />
+          )}
+
+          {!cargandoDatos && motoActiva && (
+            <section className="home-section home-checklist" aria-labelledby="home-checklist-title">
+              <div className="home-section-head">
+                <h2 id="home-checklist-title">Pendientes de la moto</h2>
+              </div>
+              <Checklist
+                items={pendientes}
+                onToggleItem={alternarPendiente}
+                onAddItem={agregarPendiente}
+                onClearCompleted={limpiarPendientesCompletados}
+              />
+            </section>
           )}
 
           <section className="home-section" aria-labelledby="home-actions-title">
